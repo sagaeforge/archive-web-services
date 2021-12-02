@@ -1,0 +1,83 @@
+header {
+  width: 100%;
+  height: 60px;
+  background: #000;
+}
+
+#wrap {
+  background: gray;
+  width: 100%;
+}
+#wrap main {
+  margin: 0 auto;
+  padding: 0px;
+  width: 1400px;
+  height: calc(100vh - 60px);
+  background: #fff;
+}
+#box3 {
+  width: 300px;
+  height: 150px;
+  position: absolute;
+  border-radius: 1000px 1000px 0 0;
+  bottom: 0;
+  left: 50%;
+  background: #111;
+  transform: translate(-50%);
+  transition: background 0.5s;
+}
+#box3 .content_h1 {
+  position: absolute;
+  top: 40px;
+  text-align: center;
+  left: 50%;
+  transform: translate(-50%);
+}
+#box3 .content_h1 h1 {
+  font-size: 50px;
+}
+#box3:hover {
+  background: gray;
+}
+#box3:hover h1 {
+  background: -webkit-linear-gradient(180deg, #a8ece7, #d47ae8);
+  -webkit-background-clip: text;
+  -webkit-text-stroke: 4px transparent;
+  color: black;
+}
+#box3:hover h4 {
+  background: -webkit-linear-gradient(180deg, #a8ece7, #d47ae8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+#box3:hover h6 {
+  background: -webkit-linear-gradient(180deg, #a8ece7, #d47ae8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+main section {
+  position: relative;
+}
+main section .title {
+  padding: 20px;
+}
+main section .title h1 {
+  color: black;
+  font-size: 30px;
+  text-decoration: overline;
+}
+main section .content {
+  padding-left: 50px;
+}
+main section .content p {
+  font-size: 18px;
+}
+main nav {
+  position: relative;
+}
+main nav .nav_Title {
+  display: inline-block;
+  width: 200px;
+  height: 80px;
+  background: #000;
+}

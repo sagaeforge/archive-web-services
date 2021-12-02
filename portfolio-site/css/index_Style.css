@@ -1,0 +1,95 @@
+.wrap {
+  width: 100%;
+  height: 100vh;
+}
+
+.content > a {
+  position: relative;
+  float: left;
+  width: 50%;
+  height: 100vh;
+}
+
+.content > a > h1 {
+  position: absolute;
+  left: 40px;
+  top: 40px;
+  background: #444;
+  padding: 10px;
+  border-radius: 20px;
+}
+#box1 {
+  background: url(../Resource/png/나를\ 소개합니다.png);
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center;
+  width: 50%;
+  height: 100vh;
+}
+#box2 {
+  background: url(../Resource/png/나의\ 작업물.png);
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center;
+  width: 50%;
+  height: 100vh;
+}
+
+#box1_LeftArrows {
+  position: absolute;
+  left: 200px;
+  top: 50px;
+}
+
+#box2_LeftArrows {
+  position: absolute;
+  left: 295px;
+  top: 50px;
+}
+
+.LeftArrows {
+  transition: left 0.5s;
+}
+
+#box3 {
+  width: 300px;
+  height: 150px;
+  position: absolute;
+  border-radius: 1000px 1000px 0 0;
+  bottom: 0;
+  left: 50%;
+  background: #111;
+  transform: translate(-50%);
+  transition: background 0.5s;
+}
+
+#box3 .content_h1 {
+  position: absolute;
+  top: 40px;
+  text-align: center;
+  left: 50%;
+  transform: translate(-50%);
+}
+#box3 .content_h1 h1 {
+  font-size: 50px;
+}
+
+#box3:hover {
+  background: gray;
+}
+#box3:hover h1 {
+  background: -webkit-linear-gradient(180deg, #a8ece7, #d47ae8);
+  -webkit-background-clip: text;
+  -webkit-text-stroke: 4px transparent;
+  color: black;
+}
+#box3:hover h4 {
+  background: -webkit-linear-gradient(180deg, #a8ece7, #d47ae8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+#box3:hover h6 {
+  background: -webkit-linear-gradient(180deg, #a8ece7, #d47ae8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
