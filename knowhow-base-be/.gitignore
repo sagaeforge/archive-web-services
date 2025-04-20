@@ -69,3 +69,6 @@ Thumbs.db
 # Alembic
 alembic/versions/
 alembic.ini
+
+# Data
+data/

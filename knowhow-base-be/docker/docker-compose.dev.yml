@@ -18,5 +18,17 @@ services:
       timeout: 5s
       retries: 5
 
+  # 마크다운 파일 저장소 컨테이너
+  markdown_storage:
+    image: alpine:latest
+    volumes:
+      - markdown_data:/data
+    command: tail -f /dev/null
+    restart: unless-stopped
+    ports:
+      - "9000:9000" # 개발 환경에서만 필요한 경우 포트 추가 (필요시)
+
 volumes:
   postgres_data:
+  markdown_data:
+    driver: local

@@ -1,11 +1,19 @@
 # 프로덕션 의존성
-fastapi==0.109.2
-uvicorn==0.27.1
-sqlalchemy==2.0.27
-pydantic==2.6.1
-psycopg2-binary==2.9.9
-alembic==1.13.1
-python-dotenv==1.0.1
+fastapi==0.115.12
+uvicorn==0.34.2
+sqlalchemy==2.0.40
+pydantic==2.11.3
+pydantic[email]==2.11.3
+pydantic-settings==2.9.1
+psycopg2-binary==2.9.10
+alembic==1.15.2
+python-dotenv==1.1.0
+python-jose==3.4.0
+requests==2.32.3
+python-multipart==0.0.20
+boto3==1.37.37
+pyyaml==6.0.2
+gevent==25.4.1
 
 # 개발 의존성
 pytest==8.0.0

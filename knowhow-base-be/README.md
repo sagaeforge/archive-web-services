@@ -4,6 +4,8 @@ FastAPI 기반의 백엔드 API 서버입니다.
 
 ## 개발 환경 설정
 
+### 1. 직접 실행
+
 1. Python 3.11 이상 설치
 2. 가상환경 생성 및 활성화
    ```bash
@@ -36,6 +38,44 @@ FastAPI 기반의 백엔드 API 서버입니다.
    CORS_ORIGINS=["*"]
    ```
 
+### 2. Docker를 사용한 개발 환경
+
+1. 개발용 Docker Compose 실행
+
+   ```bash
+   # 실행 권한 부여
+   chmod +x docker/start-dev.sh
+
+   # 개발 환경 시작
+   ./docker/start-dev.sh
+   ```
+
+2. 개발 환경이 시작되면 다음 서비스가 실행됩니다:
+
+   - PostgreSQL: localhost:5432
+   - 마크다운 저장소: Docker 컨테이너 'markdown_storage'
+
+3. 로컬 애플리케이션과 Docker 컨테이너 연결
+
+   애플리케이션 실행 시 다음 환경 변수를 설정하세요:
+
+   ```
+   STORAGE_TYPE=docker
+   DOCKER_CONTAINER_NAME=markdown_storage
+   DOCKER_CONTAINER_PATH=/data
+   DOCKER_LOCAL_TEMP_PATH=/tmp/docker_storage
+   ```
+
+4. 개발 환경 중지
+
+   ```bash
+   # 실행 권한 부여
+   chmod +x docker/stop-dev.sh
+
+   # 개발 환경 중지
+   ./docker/stop-dev.sh
+   ```
+
 ## 실행 방법
 
 1. 개발 서버 실행
@@ -53,6 +93,18 @@ FastAPI 기반의 백엔드 API 서버입니다.
 2. API 문서 확인
    - Swagger UI: http://localhost:8080/docs
    - OpenAPI 스키마: http://localhost:8080/openapi.json
+
+## Docker Compose를 사용한 전체 서비스 실행
+
+모든 서비스(데이터베이스, 마크다운 저장소, API 서버)를 한 번에 실행:
+
+```bash
+# 실행 권한 부여
+chmod +x docker/start.sh
+
+# 서비스 시작
+./docker/start.sh
+```
 
 ## 테스트 실행
 

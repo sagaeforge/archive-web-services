@@ -11,6 +11,17 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "your_secret_key_here"
     PORT: int = 8080
 
+    # JWT 설정
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    ALGORITHM: str = "HS256"
+
+    # Google OAuth 설정
+    GOOGLE_CLIENT_ID: str = os.environ.get("GOOGLE_CLIENT_ID", "")
+    GOOGLE_CLIENT_SECRET: str = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+    GOOGLE_REDIRECT_URI: str = os.environ.get(
+        "GOOGLE_REDIRECT_URI", "http://localhost:8080/api/v1/auth/google/callback"
+    )
+
     # CORS 설정
     CORS_ORIGINS: List[str] = [
         "*"
@@ -19,6 +30,12 @@ class Settings(BaseSettings):
     # 정적 파일 경로
     STATIC_RESOURCES_DIR: str = "app/api/resources"
     STATIC_FILES_DIR: str = "app/api/resources/static"
+
+    # Docker 스토리지 설정
+    STORAGE_TYPE: str = "local"
+    DOCKER_CONTAINER_NAME: str = "markdown_storage"
+    DOCKER_CONTAINER_PATH: str = "/data"
+    DOCKER_LOCAL_TEMP_PATH: str = "/tmp/docker_storage"
 
     # PostgreSQL DB 설정
     POSTGRES_SERVER: str = "localhost"

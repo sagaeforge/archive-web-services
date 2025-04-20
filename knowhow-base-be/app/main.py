@@ -57,6 +57,8 @@ app = FastAPI(
     docs_url="/swagger-ui/index.html",
     redoc_url=None,
     lifespan=lifespan,
+    swagger_ui_oauth2_redirect_url="/oauth2-redirect",
+    swagger_ui_parameters={"persistAuthorization": True},
 )
 
 # CORS 미들웨어 설정
