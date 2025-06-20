@@ -1,0 +1,25 @@
+services:
+  samba:
+    image: dperson/samba
+    container_name: samba
+    environment:
+      # 사용자 생성: username;password
+      - USER=samba;secret
+      # 공유 설정: name;path;browse;readonly;guest;users;admins;writelist;comment
+      - SHARE=Data;/storage;yes;no;no;samba;;samba;Shared Data
+      # SMB 프로토콜 설정 (맥OS 호환성)
+      - SMB=yes
+      # 워크그룹 설정
+      - WORKGROUP=WORKGROUP
+    ports:
+      - "9445:445"   # 다른 포트 사용
+      - "445:445"   # 다른 포트 사용
+      - "139:139"   # 다른 포트 사용
+    volumes:
+      - ./samba:/storage
+    restart: always
+    # 맥OS 호환성을 위한 추가 옵션
+    command: >
+      -u "samba;secret"
+      -s "Data;/storage;yes;no;no;samba"
+      -p
