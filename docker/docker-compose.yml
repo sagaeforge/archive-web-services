@@ -1,23 +1,7 @@
 version: '3.8'
 
 services:
-  # Storage API (Dev Mode with Hot Reload)
-  storage:
-    build:
-      context: ../storage
-      dockerfile: Dockerfile
-    container_name: crawler_storage_dev
-    command: uvicorn src.main:app --host 0.0.0.0 --port 8000 --reload
-    volumes:
-      - ../storage:/app
-    ports:
-      - "8000:8000"
-    environment:
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/crawler_db
-    depends_on:
-      - db
-
-  # PostgreSQL Database
+  # PostgreSQL Database Only
   db:
     image: postgres:15-alpine
     container_name: crawler_db_dev

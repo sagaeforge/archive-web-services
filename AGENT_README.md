@@ -21,7 +21,7 @@
 - **Skill Usage**: 반복적인 작업(예: Git 커밋)은 `.agent/skills/` 내의 스킬을 활용하세요.
 
 ## 4. Key Commands
-- **Run Dev Infra**: `cd docker && docker-compose up -d`
-- **Run Storage (Manual)**: `make run-storage`
+- **Run DB Infra**: `cd docker && docker-compose up -d`
+- **Run Storage**: `make run-storage`
 - **Run Collector**: `make run-collector SPIDER=gebiz`
 - **Setup Local Env**: `make setup`

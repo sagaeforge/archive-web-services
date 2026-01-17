@@ -20,13 +20,14 @@ DATABASE_URL=sqlite:///./construction_data.db
    DATABASE_URL=postgresql://postgres:[PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres
    ```
 
-### B. Using Docker Compose (Recommended for Local Dev)
+### B. Using Docker Compose (For DB Only)
 1. Docker 폴더로 이동하여 실행:
    ```bash
    cd docker
    docker-compose up -d
    ```
-2. 자동으로 PostgreSQL과 Storage API가 개발 모드(Hot Reload)로 실행됩니다.
+2. **PostgreSQL 데이터베이스**만 실행됩니다.
+3. Storage API는 로컬 터미널에서 `make run-storage` 로 실행하세요. (디버깅에 더 유리함)
 3. Storage API는 `http://localhost:8000`에서 접근 가능합니다.
 
 ## 3. Migration
