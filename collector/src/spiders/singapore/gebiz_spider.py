@@ -53,7 +53,6 @@ class GebizSpider(scrapy.Spider):
                 playwright_page_methods=[
                     PageMethod("wait_for_load_state", "networkidle"),
                 ],
-                errback=self.close_context_on_error,
             )
         )
 
