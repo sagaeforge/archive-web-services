@@ -1,0 +1,5 @@
+requests==2.31.0
+beautifulsoup4==4.12.3
+schedule==1.2.1
+scrapy==2.11.0
+scrapy-playwright==0.0.33
