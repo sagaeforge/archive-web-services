@@ -31,7 +31,10 @@ class CollectorPipeline:
             response.raise_for_status()
             spider.logger.debug(f"Successfully loaded item {data.get('project_id')} into Storage")
         except requests.exceptions.RequestException as e:
-            spider.logger.error(f"Failed to load item to Storage: {e}")
+            error_msg = f"Failed to load item to Storage: {e}"
+            if hasattr(e, 'response') and e.response is not None:
+                error_msg += f" | Body: {e.response.text}"
+            spider.logger.error(error_msg)
             # We don't drop the item here, so it still flows through other pipelines if any
             
         return item

@@ -37,7 +37,7 @@ ITEM_PIPELINES = {
    "src.pipelines.CollectorPipeline": 300,
 }
 
-STORAGE_API_URL = "http://127.0.0.1:8000/projects/"
+STORAGE_API_URL = os.getenv("STORAGE_API_URL", "http://127.0.0.1:8000/projects/")
 
 # Set settings whose default value is deprecated to a future-proof value
 REQUEST_FINGERPRINTER_IMPLEMENTATION = "2.7"
