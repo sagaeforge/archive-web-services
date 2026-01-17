@@ -62,36 +62,14 @@ class GebizSpider(scrapy.Spider):
         """
         page = response.meta["playwright_page"]
         
-        # --- 1. SEARCH EXECUTION ---
-        self.logger.info("Performing Search for 'construction'...")
+        # --- SKIP SEARCH: Process all tenders directly ---
+        # Search functionality doesn't work properly with GeBIZ's JavaScript
+        # Instead: Crawl all Open + Closed tenders (~116 total) and filter by category
+        self.logger.info("Processing all tenders (Open + Closed) with category filtering...")
+        
         try:
-            # Wait for search input
-            await page.wait_for_selector("input[id$='searchBar_INPUT-SEARCH']", timeout=15000)
-            
-            # Alternative approach: Use JavaScript to set value and press Enter
-            await page.evaluate("""
-                const searchInput = document.querySelector("input[id$='searchBar_INPUT-SEARCH']");
-                searchInput.value = 'construction';
-                searchInput.focus();
-            """)
-            
-            # Wait for value to be set
-            await page.wait_for_timeout(500)
-            
-            # Press Enter instead of clicking button
-            await page.keyboard.press("Enter")
-            
-            # Wait for search to process
-            await page.wait_for_timeout(3000)
-            
-            # Wait for results to load
+            # Wait for initial page load
             await page.wait_for_selector('a.commandLink_TITLE-BLUE', timeout=15000)
-            
-            # Verify search results
-            search_input_value = await page.input_value("input[id$='searchBar_INPUT-SEARCH']")
-            self.logger.info(f"Search results loaded for query: '{search_input_value}'")
-            
-            # Count items
             item_count = len(await page.query_selector_all('a.commandLink_TITLE-BLUE'))
             self.logger.info(f"Found {item_count} items on first page of OPEN tenders")
             
