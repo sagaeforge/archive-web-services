@@ -68,8 +68,13 @@ class GebizSpider(scrapy.Spider):
             # Wait for search input
             await page.wait_for_selector("input[id$='searchBar_INPUT-SEARCH']", timeout=15000)
             
-            # Type "construction"
-            await page.fill("input[id$='searchBar_INPUT-SEARCH']", "construction")
+            # Type "construction" (using type instead of fill to trigger events)
+            search_input = await page.query_selector("input[id$='searchBar_INPUT-SEARCH']")
+            await search_input.click()  # Focus on input
+            await page.keyboard.type("construction", delay=100)  # Type with delay between keys
+            
+            # Wait a bit for the value to register
+            await page.wait_for_timeout(1000)
             
             # Click Search
             await page.click("input[id$='searchBar_BUTTON-GO']")
