@@ -37,7 +37,53 @@ git commit -m "[Type] Description of changes"
 - `refactor`: 리팩토링
 - `chore`: 빌드 업무, 패키지 매니저 설정 등
 
-### 3. Verification
+### 3. Auto-Commit After File Edits (CRITICAL)
+
+**중요한 파일(spider, pipeline, schema 등)을 수정한 후에는 반드시 즉시 커밋해야 합니다.**
+
+이는 파일 손실이나 의도하지 않은 변경을 방지하기 위함입니다.
+
+**자동 커밋 대상 파일:**
+- `src/spiders/**/*.py` - 모든 spider 파일
+- `src/items.py` - 데이터 스키마
+- `src/pipelines.py` - 파이프라인
+- `src/settings.py` - 설정 파일
+
+**절차:**
+```bash
+# 1. 변경된 파일 확인
+git status
+
+# 2. 해당 파일만 스테이징
+git add <modified_file>
+
+# 3. 즉시 커밋 (변경 내용 설명 포함)
+git commit -m "[Type] Brief description
+
+- Detail 1
+- Detail 2
+- Detail 3"
+
+# 4. 확인
+git log -1 --stat
+```
+
+**커밋 타이밍:**
+- `replace_file_content` 또는 `multi_replace_file_content` 실행 직후
+- `write_to_file`로 중요 파일 생성 직후
+- 여러 파일을 연속으로 수정하는 경우, 각 파일마다 커밋
+
+**예시:**
+```bash
+git add collector/src/spiders/singapore/gebiz_spider.py
+git commit -m "feat: Add category filtering to GeBIZ spider
+
+- Add construction category keywords
+- Implement filtering logic  
+- Fix selector issues"
+```
+
+### 4. Verification
 커밋 후 로그를 확인하여 제대로 반영되었는지 검증합니다.
 ```bash
 git log -1 --oneline
