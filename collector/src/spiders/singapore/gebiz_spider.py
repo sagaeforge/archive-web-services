@@ -74,9 +74,19 @@ class GebizSpider(scrapy.Spider):
             # Click Search
             await page.click("input[id$='searchBar_BUTTON-GO']")
             
+            # Wait for search to process
+            await page.wait_for_timeout(3000)
+            
             # Wait for results to load
             await page.wait_for_selector('a.commandLink_TITLE-BLUE', timeout=15000)
-            self.logger.info("Search results loaded.")
+            
+            # Verify search results
+            search_input_value = await page.input_value("input[id$='searchBar_INPUT-SEARCH']")
+            self.logger.info(f"Search results loaded for query: '{search_input_value}'")
+            
+            # Count items
+            item_count = len(await page.query_selector_all('a.commandLink_TITLE-BLUE'))
+            self.logger.info(f"Found {item_count} items on first page of OPEN tenders")
             
         except Exception as e:
             self.logger.error(f"Search failed: {e}")
