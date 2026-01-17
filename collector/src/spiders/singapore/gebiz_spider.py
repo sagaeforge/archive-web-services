@@ -30,7 +30,7 @@ class GebizSpider(scrapy.Spider):
     
     custom_settings = {
         "PLAYWRIGHT_LAUNCH_OPTIONS": {
-            "headless": True,
+            "headless": False,
             "timeout": 60000, 
         },
         "DOWNLOAD_HANDLERS": {
