@@ -62,39 +62,51 @@ class GeBIZPlaywrightCrawler:
         self.skipped_count = 0
         
     async def run(self):
-        """Main execution method."""
-        logger.info("🚀 Starting GeBIZ Playwright Crawler")
+        """Main execution method with data matching strategy."""
+        logger.info("🚀 Starting GeBIZ Hybrid Crawler (Data Matching Strategy)")
         
-        # Step 1: Fetch tender list from API
-        logger.info(f"📡 Fetching construction tenders from data.gov.sg (limit={self.limit or 'all'})")
-        tenders = get_construction_tenders(limit=self.limit)
+        # Step 1: Fetch tender metadata from API
+        logger.info(f"📡 Fetching construction tenders from data.gov.sg API")
+        api_tenders = get_construction_tenders(limit=None)  # Get all
         
-        if not tenders:
-            logger.error("No tenders found from API")
-            return
+        # Create lookup dictionary by tender_no
+        api_lookup = {t.get('tender_no'): t for t in api_tenders}
+        logger.info(f"   API: {len(api_lookup)} construction tenders")
         
-        logger.info(f"Found {len(tenders)} construction tenders from API")
-        
-        # Step 2: Launch browser and scrape details
+        # Step 2: Scrape web search results
         async with async_playwright() as p:
             browser = await p.chromium.launch(headless=self.headless)
             logger.info(f"🌐 Browser launched (headless={self.headless})")
             
             try:
-                # Process each tender
-                for i, tender in enumerate(tenders, 1):
-                    tender_no = tender.get('tender_no')
-                    logger.info(f"[{i}/{len(tenders)}] Processing: {tender_no}")
+                page = await browser.new_page()
+                
+                # Go to GeBIZ and search for "construction"
+                await page.goto("https://www.gebiz.gov.sg/")
+                await page.wait_for_load_state("networkidle")
+                
+                # Perform search
+                logger.info("🔍 Searching for 'construction' on GeBIZ...")
+                await self.perform_search(page, "construction")
+                
+                # Scrape all search results (with pagination)
+                web_results = await self.scrape_search_results(page)
+                logger.info(f"   Web: {len(web_results)} construction search results")
+                
+                # Step 3: Match and merge data
+                logger.info("🔗 Matching API data with web results...")
+                matched_projects = self.match_and_merge(api_lookup, web_results)
+                
+                logger.info(f"✅ Matched {len(matched_projects)} projects")
+                
+                # Step 4: Send to storage
+                for project in matched_projects:
+                    logger.info(f"   📦 {project.get('tender_id')}: {project.get('title')[:50]}...")
+                    # TODO: Send to storage API
+                    self.scraped_count += 1
                     
-                    try:
-                        await self.scrape_tender_detail(browser, tender)
-                    except Exception as e:
-                        logger.error(f"Failed to scrape {tender_no}: {e}")
-                        continue
-                    
-                    # Small delay between requests
-                    await asyncio.sleep(2)
-                    
+                await page.close()
+                
             finally:
                 await browser.close()
                 logger.info("🌐 Browser closed")
@@ -103,75 +115,180 @@ class GeBIZPlaywrightCrawler:
         logger.info(f"✅ Crawling complete!")
         logger.info(f"   Scraped: {self.scraped_count}")
         logger.info(f"   Skipped: {self.skipped_count}")
-        
-    async def scrape_tender_detail(self, browser: Browser, api_tender: Dict):
+    
+    async def perform_search(self, page: Page, keyword: str):
         """
-        Scrape tender detail page.
+        Perform search on GeBIZ homepage.
         
         Args:
-            browser: Playwright browser instance
-            api_tender: Tender data from API
+            page: Playwright page
+            keyword: Search keyword
         """
-        tender_no = api_tender.get('tender_no')
-        
-        # Navigate to tender detail page
-        # GeBIZ detail URL pattern (we'll construct this based on tender_no)
-        # For now, we'll search and click (this is a placeholder - actual implementation needed)
-        
-        page = await browser.new_page()
-        
         try:
-            # Go to opportunities list
-            await page.goto("https://www.gebiz.gov.sg/ptn/opportunity/BOListing.xhtml?origin=menu")
-            await page.wait_for_load_state("networkidle")
+            # Use stable class selectors
+            search_input_selector = 'input.subBannerSearchBarAdvanced_INPUT-TEXT'
+            go_button_selector = 'input.subBannerSearchBar_BUTTON-GO'
             
-            # Search for tender_no in the list
-            # This is simplified - actual implementation would need to handle pagination
-            tender_links = await page.query_selector_all('a.commandLink_TITLE-BLUE')
+            # Wait for search input
+            await page.wait_for_selector(search_input_selector, timeout=15000)
             
-            found = False
-            for link in tender_links:
-                text = await link.text_content()
-                if tender_no in text:
-                    await link.click()
-                    await page.wait_for_load_state("networkidle")
-                    found = True
-                    break
+            # Focus and type
+            await page.focus(search_input_selector)
+            await page.type(search_input_selector, keyword, delay=100)
             
-            if not found:
-                logger.warning(f"Tender {tender_no} not found in list")
-                self.skipped_count += 1
-                return
+            # Wait for debounce
+            await page.wait_for_timeout(1000)
             
-            # Parse detail page
-            item = await self.parse_detail_page(page, api_tender)
+            # Click Go
+            await page.click(go_button_selector)
             
-            if item:
-                # Validate construction category
-                category = item.get('category', '')
-                is_construction = any(
-                    keyword.lower() in category.lower() 
-                    for keyword in self. CONSTRUCTION_CATEGORIES
-                )
-                
-                if is_construction:
-                    logger.info(f"✅ Construction project: {item.get('title')[:50]}...")
-                    # TODO: Send to storage API
-                    self.scraped_count += 1
-                else:
-                    logger.info(f"⏭️  Skipped (not construction): {category}")
-                    self.skipped_count += 1
+            # Wait for results
+            await page.wait_for_load_state('networkidle', timeout=15000)
+            await page.wait_for_selector('a.commandLink_TITLE-BLUE', timeout=15000)
             
-        finally:
-            await page.close()
+            logger.info(f"   Search completed for '{keyword}'")
+            
+        except Exception as e:
+            logger.error(f"Search failed: {e}")
+            raise
     
-    async def parse_detail_page(self, page: Page, api_tender: Dict) -> Optional[Dict]:
+    async def scrape_search_results(self, page: Page) -> List[Dict]:
+        """
+        Scrape all search results with pagination.
+        
+        Args:
+            page: Playwright page
+            
+        Returns:
+            List of tender dictionaries from web
+        """
+        results = []
+        page_num = 1
+        
+        while True:
+            logger.info(f"   📄 Processing page {page_num}...")
+            
+            # Get all tender links on current page
+            links = await page.query_selector_all('a.commandLink_TITLE-BLUE')
+            count = len(links)
+            logger.info(f"      Found {count} items")
+            
+            # Process each item
+            for i in range(count):
+                # Re-query links (they might change after navigation)
+                links = await page.query_selector_all('a.commandLink_TITLE-BLUE')
+                if i >= len(links):
+                    break
+                
+                link = links[i]
+                
+                # Get title from list
+                list_title = (await link.text_content()).strip()
+                
+                # Open in new tab
+                try:
+                    await link.scroll_into_view_if_needed()
+                    
+                    # Use Ctrl+Click to open in new tab
+                    async with page.context.expect_page() as new_page_info:
+                        await link.click(modifiers=['Meta'])  # Cmd+Click on Mac
+                    
+                    new_page = await new_page_info.value
+                    await new_page.wait_for_load_state('networkidle')
+                    
+                    # Parse detail page
+                    item = await self.parse_detail_page(new_page, list_title)
+                    if item:
+                        results.append(item)
+                    
+                    await new_page.close()
+                    
+                except Exception as e:
+                    logger.warning(f"Failed to process item {i+1}: {e}")
+                    continue
+                
+                # Small delay
+                await page.wait_for_timeout(1000)
+            
+            # Try to go to next page
+            try:
+                next_btn = await page.query_selector("input[value='Next']")
+                if next_btn:
+                    await next_btn.click()
+                    await page.wait_for_timeout(3000)
+                    page_num += 1
+                else:
+                    break
+            except:
+                break
+            
+            # Limit for testing
+            if self.limit and len(results) >= self.limit:
+                logger.info(f"   Reached limit ({self.limit})")
+                break
+        
+        return results
+    
+    def match_and_merge(self, api_lookup: Dict, web_results: List[Dict]) -> List[Dict]:
+        """
+        Match and merge API data with web results.
+        
+        Args:
+            api_lookup: Dictionary of API tenders by tender_no
+            web_results: List of web-scraped tenders
+            
+        Returns:
+            List of merged project dictionaries
+        """
+        matched = []
+        
+        for web_item in web_results:
+            tender_id = web_item.get('tender_id', '')
+            
+            # Try to find in API by tender_no
+            api_item = api_lookup.get(tender_id)
+            
+            if api_item:
+                # Merge data (web takes priority for real-time fields)
+                merged = {
+                    **web_item,
+                    # Add API fields
+                    'agency': api_item.get('agency') or web_item.get('agency'),
+                    'award_date': api_item.get('award_date'),
+                    'supplier_name': api_item.get('supplier_name'),
+                    'awarded_amount': api_item.get('awarded_amt'),
+                    'data_source': 'web+api'
+                }
+                logger.debug(f"   ✓ Matched: {tender_id}")
+            else:
+                # No API match, use web data only
+                merged = {
+                    **web_item,
+                    'data_source': 'web-only'
+                }
+                logger.debug(f"   ○ Web-only: {tender_id}")
+            
+            # Category filtering
+            category = merged.get('category', '')
+            is_construction = any(
+                keyword.lower() in category.lower()
+                for keyword in self.CONSTRUCTION_CATEGORIES
+            )
+            
+            if is_construction:
+                matched.append(merged)
+            else:
+                self.skipped_count += 1
+        
+        return matched
+    
+    async def parse_detail_page(self, page: Page, list_title: str = None) -> Optional[Dict]:
         """
         Parse tender detail page.
         
         Args:
             page: Playwright page
-            api_tender: Tender data from API (for merging)
+            list_title: Title from list page (for fallback)
             
         Returns:
             ProjectItem dict or None
@@ -181,24 +298,28 @@ class GeBIZPlaywrightCrawler:
             'country': 'SG',
         }
         
-        # Merge API data
-        item['tender_id'] = api_tender.get('tender_no')
-        item['agency'] = api_tender.get('agency')
-        item['award_date'] = api_tender.get('award_date')
-        item['supplier_name'] = api_tender.get('supplier_name')
-        item['awarded_amount'] = api_tender.get('awarded_amt')
-        
-        # Scrape additional fields from web page
         try:
             # Title
             title_el = await page.query_selector('.formSectionHeader2_MAIN')
             if title_el:
                 item['title'] = (await title_el.text_content()).strip()
+            elif list_title:
+                item['title'] = list_title
+            
+            # Tender ID (from page content)
+            tender_id_el = await page.query_selector('td:has-text("Tender No.") + td, td:has-text("Ref No") + td')
+            if tender_id_el:
+                item['tender_id'] = (await tender_id_el.text_content()).strip()
             
             # Category
             category_el = await page.query_selector('td:has-text("Category") + td')
             if category_el:
                 item['category'] = (await category_el.text_content()).strip()
+            
+            # Agency
+            agency_el = await page.query_selector('td:has-text("Agency") + td, td:has-text("Buyer") + td')
+            if agency_el:
+                item['agency'] = (await agency_el.text_content()).strip()
             
             # Published date
             pub_date_el = await page.query_selector('td:has-text("Published Date") + td')
