@@ -68,12 +68,10 @@ class GebizSpider(scrapy.Spider):
         # Category filtering is sufficient to collect only construction projects
         self.logger.info("⚙️  Processing ALL tenders (no search) with category filtering...")
         
-        try:
-            # Wait for page load
-            await page.wait_for_selector('a.commandLink_TITLE-BLUE', timeout=15000)
-            item_count = len(await page.query_selector_all('a.commandLink_TITLE-BLUE'))
-            self.logger.info(f"Found {item_count} items on first page of OPEN tenders")
-            
+        # Wait for page load
+        await page.wait_for_selector('a.commandLink_TITLE-BLUE', timeout=15000)
+        item_count = len(await page.query_selector_all('a.commandLink_TITLE-BLUE'))
+        self.logger.info(f"Found {item_count} items on first page of OPEN tenders")
 
         # --- 2. PROCESS OPEN TENDERS ---
         self.logger.info("Processing OPEN search results...")
@@ -82,6 +80,7 @@ class GebizSpider(scrapy.Spider):
                 yield item
         except Exception as e:
             self.logger.error(f"Error processing OPEN tenders: {e}")
+        
         
         # --- 3. SWITCH TO CLOSED/AWARDED ---
         self.logger.info("Switching to CLOSED search results...")
