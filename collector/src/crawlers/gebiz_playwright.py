@@ -13,8 +13,8 @@ import os
 from typing import List, Dict, Optional
 from playwright.async_api import async_playwright, Browser, Page
 from datetime import datetime
-
 from src.api.datagovsg import get_construction_tenders
+from src.api.storage import StorageClient
 from src.items import ProjectItem
 
 logging.basicConfig(
@@ -57,7 +57,7 @@ class GeBIZPlaywrightCrawler:
         """
         self.headless = headless
         self.limit = limit
-        self.storage_api_url = os.getenv("STORAGE_API_URL", "http://localhost:8000/projects/")
+        self.storage_client = StorageClient()
         self.scraped_count = 0
         self.skipped_count = 0
         
@@ -91,7 +91,9 @@ class GeBIZPlaywrightCrawler:
                 
                 # Scrape all search results (with pagination)
                 web_results = await self.scrape_search_results(page)
-                logger.info(f"   Web: {len(web_results)} construction search results")
+                logger.info(f"   Web results contents: {len(web_results)} items")
+                for w in web_results:
+                    logger.info(f"      - {w.get('tender_id', 'NO_ID')}: {w.get('title')}")
                 
                 # Step 3: Match and merge data
                 logger.info("🔗 Matching API data with web results...")
@@ -102,8 +104,11 @@ class GeBIZPlaywrightCrawler:
                 # Step 4: Send to storage
                 for project in matched_projects:
                     logger.info(f"   📦 {project.get('tender_id')}: {project.get('title')[:50]}...")
-                    # TODO: Send to storage API
-                    self.scraped_count += 1
+                    success = await self.storage_client.create_project(project)
+                    if success:
+                        self.scraped_count += 1
+                    else:
+                        logger.warning(f"Failed to save project {project.get('tender_id')}")
                     
                 await page.close()
                 
@@ -143,13 +148,19 @@ class GeBIZPlaywrightCrawler:
             await page.click(go_button_selector)
             
             # Wait for results
-            await page.wait_for_load_state('networkidle', timeout=15000)
-            await page.wait_for_selector('a.commandLink_TITLE-BLUE', timeout=15000)
+            try:
+                await page.wait_for_load_state('networkidle', timeout=30000)
+            except Exception:
+                logger.warning("Timeout waiting for networkidle, checking for results anyway...")
+            
+            await page.wait_for_selector('a.commandLink_TITLE-BLUE', timeout=60000)
             
             logger.info(f"   Search completed for '{keyword}'")
             
         except Exception as e:
             logger.error(f"Search failed: {e}")
+            # Take screenshot on failure
+            await page.screenshot(path="search_failure.png")
             raise
     
     async def scrape_search_results(self, page: Page) -> List[Dict]:
@@ -212,14 +223,28 @@ class GeBIZPlaywrightCrawler:
             
             # Try to go to next page
             try:
+                # Look for Next button more robustly
+                # Selector: Input button with value="Next"
                 next_btn = await page.query_selector("input[value='Next']")
-                if next_btn:
-                    await next_btn.click()
-                    await page.wait_for_timeout(3000)
+                
+                if next_btn and await next_btn.is_visible() and await next_btn.is_enabled():
+                    logger.info("      Clicking Next page...")
+                    
+                    # Click and wait for network idle AND a change in results
+                    # Use a Promise.all to ensure we wait for the action
+                    async with page.expect_response(lambda response: response.status == 200, timeout=30000):
+                        await next_btn.click()
+                    
+                    # Wait for results to reload
+                    await page.wait_for_timeout(3000) 
+                    await page.wait_for_selector('a.commandLink_TITLE-BLUE', timeout=15000)
+                    
                     page_num += 1
                 else:
+                    logger.info("      No next page button found or it is disabled.")
                     break
-            except:
+            except Exception as e:
+                logger.warning(f"      Pagination error: {e}")
                 break
             
             # Limit for testing
@@ -278,7 +303,12 @@ class GeBIZPlaywrightCrawler:
             if is_construction:
                 matched.append(merged)
             else:
-                self.skipped_count += 1
+                # If matched with API but filtered by category logic (unlikely if web search was "construction"),
+                # we might still want to keep it if it came from web search
+                if tender_id:  # Valid tender
+                    matched.append(merged)
+                else:
+                    self.skipped_count += 1
         
         return matched
     
@@ -299,39 +329,92 @@ class GeBIZPlaywrightCrawler:
         }
         
         try:
-            # Title
-            title_el = await page.query_selector('.formSectionHeader2_MAIN')
-            if title_el:
-                item['title'] = (await title_el.text_content()).strip()
-            elif list_title:
+            # 1. Title Strategy: Trust list_title first as it's from the search result user saw
+            if list_title:
                 item['title'] = list_title
+            else:
+                # Fallback to page title, but avoid generic headers
+                title_els = await page.query_selector_all('.formSectionHeader2_MAIN')
+                if title_els:
+                    page_title = (await title_els[0].text_content()).strip()
+                    if "CONTACT PERSON" not in page_title and "PARTICIPATING" not in page_title:
+                        item['title'] = page_title
             
-            # Tender ID (from page content)
-            tender_id_el = await page.query_selector('td:has-text("Tender No.") + td, td:has-text("Ref No") + td')
-            if tender_id_el:
-                item['tender_id'] = (await tender_id_el.text_content()).strip()
+            # 2. Tender ID Strategy: Try specific labels, then aggressive regex
+            # Common labels: "Tender No.", "Quotation No.", "Reference No.", "Ref No"
+            # Try finding the row that contains these labels
+            id_labels = ["Tender No.", "Quotation No.", "Reference No.", "Ref No"]
             
-            # Category
+            for label in id_labels:
+                # Try sibling cell
+                el = await page.query_selector(f'td:has-text("{label}") + td')
+                if el:
+                    text = (await el.text_content()).strip()
+                    if text and len(text) > 5:  # ID should be reasonably long
+                        item['tender_id'] = text
+                        break
+                
+                # Try finding label in any cell and getting next cell
+                # This handles cases where + td selector might be too strict
+                rows = await page.query_selector_all('tr')
+                for row in rows:
+                    if label in await row.text_content():
+                        cells = await row.query_selector_all('td')
+                        for i, cell in enumerate(cells):
+                            if label in await cell.text_content():
+                                if i + 1 < len(cells):
+                                    text = (await cells[i+1].text_content()).strip()
+                                    if text and len(text) > 5:
+                                        item['tender_id'] = text
+                                        break
+                        if item.get('tender_id'):
+                            break
+                if item.get('tender_id'):
+                    break
+            
+            # Regex fallback if still no ID - Look for patterns like "BCA..." or "ITT..."
+            if not item.get('tender_id'):
+                content = await page.content()
+                import re
+                
+                # Pattern: 3+ CAPS letters, followed by numbers/letters, length 8-25
+                # e.g. BCA000ETT20300019, ITT/2023/001
+                id_patterns = [
+                    r'Tender No\.\s*:\s*</td>\s*<td[^>]*>([^<]+)</td>',
+                    r'Quotation No\.\s*:\s*</td>\s*<td[^>]*>([^<]+)</td>',
+                    r'\b([A-Z]{2,4}\d+[A-Z0-9\-/]+)\b'  # Generic ID pattern
+                ]
+                
+                for pattern in id_patterns:
+                    matches = re.findall(pattern, content)
+                    for match in matches:
+                        # Filter out common false positives
+                        if match not in ["SGD", "USD", "EUR"] and len(match) > 6 and any(c.isdigit() for c in match):
+                            item['tender_id'] = match
+                            break
+                    if item.get('tender_id'):
+                        break
+
+            # 3. Category
             category_el = await page.query_selector('td:has-text("Category") + td')
             if category_el:
                 item['category'] = (await category_el.text_content()).strip()
             
-            # Agency
+            # 4. Agency
             agency_el = await page.query_selector('td:has-text("Agency") + td, td:has-text("Buyer") + td')
             if agency_el:
                 item['agency'] = (await agency_el.text_content()).strip()
             
-            # Published date
+            # 5. Dates
             pub_date_el = await page.query_selector('td:has-text("Published Date") + td')
             if pub_date_el:
                 item['published_date'] = (await pub_date_el.text_content()).strip()
             
-            # Closing date
             close_date_el = await page.query_selector('td:has-text("Closing Date") + td')
             if close_date_el:
                 item['closing_date'] = (await close_date_el.text_content()).strip()
             
-            # Description
+            # 6. Description
             desc_el = await page.query_selector('td:has-text("Description") + td')
             if desc_el:
                 item['description'] = (await desc_el.text_content()).strip()
@@ -343,22 +426,34 @@ class GeBIZPlaywrightCrawler:
             return None
 
 
-async def main():
-    """Entry point for CLI execution."""
-    import argparse
-    
-    parser = argparse.ArgumentParser(description='GeBIZ Playwright Crawler')
-    parser.add_argument('--headless', type=bool, default=True, help='Run in headless mode')
-    parser.add_argument('--limit', type=int, default=None, help='Limit number of tenders')
-    
-    args = parser.parse_args()
-    
+async def main(headless: bool = True, limit: Optional[int] = None):
+    """
+    Entry point for CLI execution.
+    """
     crawler = GeBIZPlaywrightCrawler(
-        headless=args.headless,
-        limit=args.limit
+        headless=headless,
+        limit=limit
     )
     
     await crawler.run()
+
+
+
+async def main(headless: bool = True, limit: Optional[int] = None):
+    """
+    Entry point for CLI execution.
+    
+    Args:
+        headless: Run in headless mode
+        limit: Limit number of tenders
+    """
+    crawler = GeBIZPlaywrightCrawler(
+        headless=headless,
+        limit=limit
+    )
+    
+    await crawler.run()
+
 
 
 if __name__ == "__main__":
