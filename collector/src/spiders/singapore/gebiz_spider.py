@@ -62,40 +62,18 @@ class GebizSpider(scrapy.Spider):
         """
         page = response.meta["playwright_page"]
         
-        # --- 1. SEARCH EXECUTION ---
-        # Based on browser subagent analysis: GeBIZ uses JavaServer Faces with 500ms debounce
-        self.logger.info("Performing Search for 'construction'...")
+        # --- NO SEARCH: Process ALL tenders with category filtering ---
+        # GeBIZ search is unreliable (JSF/AJAX issues, session management)
+        # Total tenders: ~116 (16 Open + 100 Closed) - manageable without search
+        # Category filtering is sufficient to collect only construction projects
+        self.logger.info("⚙️  Processing ALL tenders (no search) with category filtering...")
+        
         try:
-            # Use CLASS selectors (IDs are dynamic in JSF)
-            search_input_selector = 'input.subBannerSearchBarAdvanced_INPUT-TEXT'
-            go_button_selector = 'input.subBannerSearchBar_BUTTON-GO'
-            
-            # Wait for search input
-            await page.wait_for_selector(search_input_selector, timeout=15000)
-            
-            # Focus and type with delay (triggers keyup events for JS debounce)
-            await page.focus(search_input_selector)
-            await page.type(search_input_selector, 'construction', delay=100)
-            
-            # Wait for GeBIZ's 500ms debounce + buffer
-            await page.wait_for_timeout(1000)
-            
-            # Click Go button
-            await page.click(go_button_selector)
-            
-            # Wait for navigation/results
-            await page.wait_for_load_state('networkidle', timeout=15000)
-            
-            # Wait for results to appear
+            # Wait for page load
             await page.wait_for_selector('a.commandLink_TITLE-BLUE', timeout=15000)
-            
-            # Count items and log success
             item_count = len(await page.query_selector_all('a.commandLink_TITLE-BLUE'))
-            self.logger.info(f"✅ Search successful! Found {item_count} items on first page of OPEN tenders")
+            self.logger.info(f"Found {item_count} items on first page of OPEN tenders")
             
-        except Exception as e:
-            self.logger.error(f"Search failed: {e}")
-            return
 
         # --- 2. PROCESS OPEN TENDERS ---
         self.logger.info("Processing OPEN search results...")
