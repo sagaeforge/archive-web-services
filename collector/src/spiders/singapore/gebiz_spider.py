@@ -41,24 +41,28 @@ class GebizSpider(scrapy.Spider):
     }
 
     def start_requests(self):
+        # Go directly to Opportunities listing page (skip homepage and broken search)
+        # This page shows all Open tenders by default
+        url = "https://www.gebiz.gov.sg/ptn/opportunity/BOListing.xhtml?origin=menu"
         yield scrapy.Request(
-            url="https://www.gebiz.gov.sg/",
-            meta={
-                "playwright": True,
-                "playwright_include_page": True,
-                "playwright_context": "default",
-            },
-            callback=self.parse
+            url,
+            callback=self.parse,
+            meta=dict(
+                playwright=True,
+                playwright_include_page=True,
+                playwright_page_methods=[
+                    PageMethod("wait_for_load_state", "networkidle"),
+                ],
+                errback=self.close_context_on_error,
+            )
         )
 
     async def parse(self, response):
         """
-        Main parsing loop with SEARCH.
-        1. Access Page.
-        2. Perform Search for "construction".
-        3. Parse Open opportunities (SearchResults).
-        4. Switch to "Closed" tab.
-        5. Parse Closed opportunities.
+        Main parsing method - processes Opportunities listing page
+        1. Process all OPEN tenders
+        2. Switch to Closed tab
+        3. Process all CLOSED tenders
         """
         page = response.meta["playwright_page"]
         
