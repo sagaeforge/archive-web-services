@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 class StorageClient:
     """Client for Storage API."""
     
-    def __init__(self, base_url: str = "http://localhost:8000"):
+    def __init__(self, base_url: str = "http://localhost:8001"):
         self.base_url = base_url.rstrip('/')
         self.headers = {"Content-Type": "application/json"}
         
@@ -58,6 +58,10 @@ class StorageClient:
     def _clean_data(self, data: Dict) -> Dict:
         """Clean and format data for API."""
         cleaned = data.copy()
+        
+        # Map tender_id to project_id as required by API
+        if 'tender_id' in cleaned and 'project_id' not in cleaned:
+            cleaned['project_id'] = cleaned['tender_id']
         
         # Ensure numeric fields are numbers
         if 'awarded_amount' in cleaned and isinstance(cleaned['awarded_amount'], str):

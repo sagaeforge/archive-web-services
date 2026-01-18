@@ -100,20 +100,25 @@ class DataGovSGClient:
         """
         return self.fetch_tenders(keyword="construction", limit=limit)
     
-    def fetch_all_construction_tenders(self) -> List[Dict]:
+    def fetch_all_tenders(self, keyword: str) -> List[Dict]:
         """
-        Fetch ALL construction tenders with automatic pagination.
+        Fetch ALL tenders for a specific keyword with automatic pagination.
         
+        Args:
+            keyword: Search keyword
+            
         Returns:
-            Complete list of all construction tenders
+            Complete list of matching tenders
         """
         all_tenders = []
         offset = 0
         limit = 100  # API page size
         
+        logger.info(f"Fetching all tenders for keyword: '{keyword}'")
+        
         while True:
             batch = self.fetch_tenders(
-                keyword="construction",
+                keyword=keyword,
                 limit=limit,
                 offset=offset
             )
@@ -128,33 +133,51 @@ class DataGovSGClient:
                 break
                 
             offset += limit
-            logger.info(f"Fetched {len(all_tenders)} tenders so far...")
+            logger.info(f"   Fetched {len(all_tenders)} records for '{keyword}' so far...")
         
-        logger.info(f"Total construction tenders fetched: {len(all_tenders)}")
+        logger.info(f"   Total records for '{keyword}': {len(all_tenders)}")
         return all_tenders
+
+    def fetch_construction_tenders(self, limit: int = 1000) -> List[Dict]:
+        """
+        Fetch construction-related tenders (legacy method).
+        """
+        return self.fetch_tenders(keyword="construction", limit=limit)
+    
+    def fetch_all_construction_tenders(self) -> List[Dict]:
+        """
+        Fetch ALL construction tenders (legacy method).
+        """
+        return self.fetch_all_tenders(keyword="construction")
 
 
 # Convenience function
-def get_construction_tenders(limit: Optional[int] = None) -> List[Dict]:
+def get_construction_tenders(keywords: Optional[List[str]] = None, limit: Optional[int] = None) -> List[Dict]:
     """
-    Get construction tenders from data.gov.sg.
+    Get tenders from data.gov.sg matching specific keywords.
     
     Args:
-        limit: Max results. If None, fetches all.
+        keywords: List of keywords to search for. Defaults to ['construction'].
+        limit: Max results per keyword (if None, fetches all).
         
     Returns:
-        List of tender dictionaries with fields:
-        - tender_no
-        - tender_description
-        - agency
-        - award_date
-        - tender_detail_status
-        - supplier_name
-        - awarded_amt
+        List of unique tender dictionaries.
     """
     client = DataGovSGClient()
+    search_keywords = keywords if keywords else ['construction']
     
-    if limit is None:
-        return client.fetch_all_construction_tenders()
-    else:
-        return client.fetch_construction_tenders(limit=limit)
+    all_results = {}
+    
+    for kw in search_keywords:
+        if limit is None:
+            results = client.fetch_all_tenders(keyword=kw)
+        else:
+            results = client.fetch_tenders(keyword=kw, limit=limit)
+            
+        # Deduplicate by tender_no
+        for item in results:
+            tender_no = item.get('tender_no')
+            if tender_no:
+                all_results[tender_no] = item
+                
+    return list(all_results.values())

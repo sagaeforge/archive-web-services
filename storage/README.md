@@ -1,21 +1,33 @@
 # Storage Module
 
 ## 1. Overview
-수집된 데이터를 중앙 데이터베이스(PostgreSQL)에 적재하고 관리하는 **API Service**입니다.
+Provides a REST API (FastAPI) to ingest and manage collected construction data in a PostgreSQL database.
 
-## 2. Execution Model
-이 모듈은 데이터를 받아줄 준비가 되어 있어야 하므로, **상시 가동(Demon/Service)** 되어야 합니다.
+## 2. Data Model
+The schema has been refactored to separate the **Asset** (Project) from the **Bidding Process** (TenderDetail).
+
+- **Project**: Represents the construction project itself.
+    - Fields: `id`, `title`, `agency`, `status` (Awarded, Pending), `contractor`, `value`.
+- **TenderDetail**: Represents the specific bidding opportunity state.
+    - Fields: `project_id`, `opportunity_status` (Open, Closed), `published_date`, `closing_date`.
+
+## 3. Execution Model
+Designed to run as a persistent service.
 
 - **Type**: HTTP REST API (FastAPI)
+- **Database**: PostgreSQL (via SQLAlchemy)
 - **Infrastructure**: Docker Container
-- **Scalability**: Stateless하므로 트래픽이 늘어나면 여러 컨테이너로 스케일 아웃이 가능합니다.
 
-## 3. key Responsibilities
-1.  **Ingestion**: Collector로부터 오는 `POST /projects` 요청 처리.
-2.  **Deduplication**: `project_id`를 기준으로 중복 데이터 방지 (Upsert).
-3.  **Validation**: 데이터 스키마 검증.
-4.  **Access**: 나중에 Processor가 데이터를 가져갈 수 있는 조회 API 제공.
+## 4. Key Responsibilities
+1.  **Ingestion**: Receives `ProjectItem` objects (nested with `TenderDetailItem`) from Collector.
+2.  **Deduplication**: Upserts projects based on `external_reference_id` (Tender No).
+3.  **Validation**: Pydantic models ensure data integrity.
 
-## 4. Setup
-- `docker-compose`를 통해 DB와 함께 실행하는 것을 권장합니다.
-- 로컬 개발 시: `make run-storage`
+## 5. Setup
+- **Run with Docker**: `docker-compose up storage`
+- **Run Locally**:
+  ```bash
+  make run-storage
+  # or
+  uvicorn src.main:app --reload
+  ```

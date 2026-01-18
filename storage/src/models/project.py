@@ -1,4 +1,5 @@
 from sqlalchemy import Column, Integer, String, Text, DateTime, JSON, ForeignKey, Boolean
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from ..database import Base
 
@@ -15,22 +16,31 @@ class Project(Base):
     # Core Info
     title = Column(String)
     description = Column(Text)
-    status = Column(String) # Open, Awarded, etc.
+    category = Column(String)
+    
+    # Project Status (Asset Status)
+    # e.g. Awarded, Construction, Completed
+    status = Column(String) 
     
     # Stakeholders
     client = Column(String)
     consultant = Column(String)
-    contractor = Column(String)
+    contractor = Column(String) # Moved back
+    supplier_name = Column(String)
     
     # Analysis / Details
-    key_issues = Column(Text) # LLM Extracted Summary
-    value = Column(String) # Cost info
+    key_issues = Column(Text) 
+    value = Column(String) # Estimated Cost or Contract Sum
     
-    # Dates
-    published_date = Column(String) # Storing as string for flexibility initially, or DateTime if standardized
-    closing_date = Column(String)
-    completion_date = Column(String)
+    # Project Schedule / Value
+    awarded_amount = Column(String)
     award_date = Column(String)
+    completion_date = Column(String)
+    
+    # Dates (Published/Closing moved to TenderDetail)
+
+    # Relationships
+    tender_detail = relationship("TenderDetail", uselist=False, back_populates="project", cascade="all, delete-orphan")
     
     # Assets
     documents = Column(JSON) # List of URLs
