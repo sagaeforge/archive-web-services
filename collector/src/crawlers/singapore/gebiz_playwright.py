@@ -47,14 +47,16 @@ class GeBIZCrawler(BaseCrawler):
         'Plumbing'
     ]
     
+    # Construction-specific search keywords
+    # Using more specific terms to reduce false positives
     SEARCH_KEYWORDS = [
         'Construction',
-        'Building',
+        'Building Works',
         'Civil Engineering',
-        'Infrastructure',
-        'Renovation',
-        'Piling',
-        'M&E'
+        'Infrastructure Development',
+        'Renovation Works',
+        'Piling Works',
+        'Mechanical and Electrical'  # More specific than 'M&E'
     ]
     
     def __init__(
