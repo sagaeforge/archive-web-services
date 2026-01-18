@@ -18,6 +18,7 @@ import argparse
 import sys
 import os
 import logging
+from typing import List, Dict
 
 # Add src to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
@@ -39,103 +40,124 @@ sys.stdout.reconfigure(line_buffering=True)
 logger = logging.getLogger(__name__)
 
 
-async def run_crawler(source: str, **kwargs):
-    """
-    Run a single crawler.
+class CrawlerRunner:
+    """Unified crawler runner that executes multiple crawlers sequentially."""
     
-    Args:
-        source: Source name
-        **kwargs: Crawler configuration
-    """
-    logger.info(f"")
-    logger.info(f"{'='*70}")
-    logger.info(f"🚀 STARTING CRAWLER: {source.upper()}")
-    logger.info(f"{'='*70}")
-    logger.info(f"Configuration:")
-    logger.info(f"  - Source: {source}")
-    logger.info(f"  - Limit: {kwargs.get('limit', 'None')}")
-    logger.info(f"  - Headless: {kwargs.get('headless', 'Default (False)')}")
-    logger.info(f"  - Dry Run: {kwargs.get('dry_run', False)}")
-    logger.info(f"{'='*70}")
-    logger.info(f"")
-    
-    try:
-        crawler = CrawlerFactory.create(source, **kwargs)
-        await crawler.run()
+    def __init__(self, sources: List[str], **kwargs):
+        """
+        Initialize crawler runner.
         
+        Args:
+            sources: List of source names to run
+            **kwargs: Crawler configuration (limit, headless, dry_run)
+        """
+        self.sources = sources
+        self.kwargs = kwargs
+        self.results: Dict[str, bool] = {}
+    
+    async def run_single(self, source: str) -> bool:
+        """
+        Run a single crawler.
+        
+        Args:
+            source: Source name
+            
+        Returns:
+            True if successful, False otherwise
+        """
         logger.info(f"")
         logger.info(f"{'='*70}")
-        logger.info(f"✅ CRAWLER COMPLETED: {source.upper()}")
+        logger.info(f"🚀 STARTING CRAWLER: {source.upper()}")
+        logger.info(f"{'='*70}")
+        logger.info(f"Configuration:")
+        logger.info(f"  - Source: {source}")
+        logger.info(f"  - Limit: {self.kwargs.get('limit', 'None')}")
+        logger.info(f"  - Headless: {self.kwargs.get('headless', 'Default (False)')}")
+        logger.info(f"  - Dry Run: {self.kwargs.get('dry_run', False)}")
         logger.info(f"{'='*70}")
         logger.info(f"")
         
-        return True
-    except Exception as e:
-        logger.error(f"")
-        logger.error(f"{'='*70}")
-        logger.error(f"❌ CRAWLER FAILED: {source.upper()}")
-        logger.error(f"{'='*70}")
-        logger.error(f"Error: {e}", exc_info=True)
-        logger.error(f"")
-        return False
-
-
-async def run_all_crawlers(**kwargs):
-    """
-    Run all available crawlers sequentially.
+        try:
+            crawler = CrawlerFactory.create(source, **self.kwargs)
+            await crawler.run()
+            
+            logger.info(f"")
+            logger.info(f"{'='*70}")
+            logger.info(f"✅ CRAWLER COMPLETED: {source.upper()}")
+            logger.info(f"{'='*70}")
+            logger.info(f"")
+            
+            return True
+        except Exception as e:
+            logger.error(f"")
+            logger.error(f"{'='*70}")
+            logger.error(f"❌ CRAWLER FAILED: {source.upper()}")
+            logger.error(f"{'='*70}")
+            logger.error(f"Error: {e}", exc_info=True)
+            logger.error(f"")
+            return False
     
-    Args:
-        **kwargs: Crawler configuration
-    """
-    sources = CrawlerFactory.list_sources()
-    
-    logger.info(f"")
-    logger.info(f"{'='*70}")
-    logger.info(f"🚀 RUNNING ALL CRAWLERS")
-    logger.info(f"{'='*70}")
-    logger.info(f"Sources: {', '.join(sources)}")
-    logger.info(f"Configuration:")
-    logger.info(f"  - Limit: {kwargs.get('limit', 'None')}")
-    logger.info(f"  - Headless: {kwargs.get('headless', 'Default (False)')}")
-    logger.info(f"  - Dry Run: {kwargs.get('dry_run', False)}")
-    logger.info(f"{'='*70}")
-    logger.info(f"")
-    
-    results = {}
-    for i, source in enumerate(sources, 1):
+    async def run(self):
+        """Execute all crawlers in the queue."""
+        total = len(self.sources)
+        
+        # Print header
         logger.info(f"")
-        logger.info(f"{'─'*70}")
-        logger.info(f"📍 Progress: {i}/{len(sources)} - Starting {source.upper()}")
-        logger.info(f"{'─'*70}")
+        logger.info(f"{'='*70}")
+        if total == 1:
+            logger.info(f"🚀 RUNNING CRAWLER")
+        else:
+            logger.info(f"🚀 RUNNING {total} CRAWLERS")
+        logger.info(f"{'='*70}")
+        logger.info(f"Sources: {', '.join(self.sources)}")
+        logger.info(f"Configuration:")
+        logger.info(f"  - Limit: {self.kwargs.get('limit', 'None')}")
+        logger.info(f"  - Headless: {self.kwargs.get('headless', 'Default (False)')}")
+        logger.info(f"  - Dry Run: {self.kwargs.get('dry_run', False)}")
+        logger.info(f"{'='*70}")
         logger.info(f"")
         
-        success = await run_crawler(source, **kwargs)
-        results[source] = success
+        # Run each crawler
+        for i, source in enumerate(self.sources, 1):
+            if total > 1:
+                logger.info(f"")
+                logger.info(f"{'─'*70}")
+                logger.info(f"📍 Progress: {i}/{total} - Starting {source.upper()}")
+                logger.info(f"{'─'*70}")
+                logger.info(f"")
+            
+            success = await self.run_single(source)
+            self.results[source] = success
+            
+            if not success and total > 1:
+                logger.warning(f"⚠️  {source.upper()} failed, continuing with next crawler...")
         
-        if not success:
-            logger.warning(f"⚠️  {source.upper()} failed, continuing with next crawler...")
+        # Print summary if multiple crawlers
+        if total > 1:
+            self.print_summary()
     
-    # Print summary
-    logger.info(f"")
-    logger.info(f"{'='*70}")
-    logger.info(f"📊 ALL CRAWLERS SUMMARY")
-    logger.info(f"{'='*70}")
-    
-    success_count = sum(1 for s in results.values() if s)
-    total_count = len(results)
-    
-    logger.info(f"Total: {total_count} crawlers")
-    logger.info(f"Success: {success_count}")
-    logger.info(f"Failed: {total_count - success_count}")
-    logger.info(f"")
-    logger.info(f"Results:")
-    
-    for source, success in results.items():
-        status = "✅ SUCCESS" if success else "❌ FAILED"
-        logger.info(f"  {source.upper()}: {status}")
-    
-    logger.info(f"{'='*70}")
-    logger.info(f"")
+    def print_summary(self):
+        """Print summary of all crawler runs."""
+        logger.info(f"")
+        logger.info(f"{'='*70}")
+        logger.info(f"📊 ALL CRAWLERS SUMMARY")
+        logger.info(f"{'='*70}")
+        
+        success_count = sum(1 for s in self.results.values() if s)
+        total_count = len(self.results)
+        
+        logger.info(f"Total: {total_count} crawlers")
+        logger.info(f"Success: {success_count}")
+        logger.info(f"Failed: {total_count - success_count}")
+        logger.info(f"")
+        logger.info(f"Results:")
+        
+        for source, success in self.results.items():
+            status = "✅ SUCCESS" if success else "❌ FAILED"
+            logger.info(f"  {source.upper()}: {status}")
+        
+        logger.info(f"{'='*70}")
+        logger.info(f"")
 
 
 def main():
@@ -206,12 +228,17 @@ Examples:
     if args.headless is not None:
         kwargs['headless'] = args.headless
     
-    # Run crawler(s)
+    # Determine which sources to run
+    if args.source == 'all':
+        sources = CrawlerFactory.list_sources()
+    else:
+        sources = [args.source]
+    
+    # Create and run crawler runner
+    runner = CrawlerRunner(sources, **kwargs)
+    
     try:
-        if args.source == 'all':
-            asyncio.run(run_all_crawlers(**kwargs))
-        else:
-            asyncio.run(run_crawler(args.source, **kwargs))
+        asyncio.run(runner.run())
     except KeyboardInterrupt:
         logger.warning(f"")
         logger.warning(f"⚠️  Crawler interrupted by user")
