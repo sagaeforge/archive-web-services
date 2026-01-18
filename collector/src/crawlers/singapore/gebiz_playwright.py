@@ -327,7 +327,7 @@ class GeBIZCrawler(BaseCrawler):
             for i in range(count):
                 # Check limit
                 if limit and len(results) >= limit:
-                    logger.info(f"   Reached limit ({limit})")
+                    logger.info(f"   ✅ Reached limit ({limit})")
                     return results
 
                 # Re-query links (they might change after navigation)
@@ -339,27 +339,35 @@ class GeBIZCrawler(BaseCrawler):
                 
                 # Get title from list
                 list_title = (await link.text_content()).strip()
+                logger.info(f"      [{i+1}/{count}] Processing: {list_title[:60]}...")
                 
                 # Open in new tab
                 try:
+                    logger.debug(f"         → Scrolling to item...")
                     await link.scroll_into_view_if_needed()
                     
+                    logger.debug(f"         → Opening detail page...")
                     # Use Ctrl+Click to open in new tab
                     async with page.context.expect_page() as new_page_info:
                         await link.click(modifiers=['Meta'])  # Cmd+Click on Mac
                     
                     new_page = await new_page_info.value
+                    logger.debug(f"         → Waiting for page load...")
                     await new_page.wait_for_load_state('networkidle')
                     
                     # Parse detail page
+                    logger.debug(f"         → Parsing detail page...")
                     item = await self.parse_detail_page(new_page, list_title)
                     if item:
                         results.append(item)
+                        logger.info(f"         ✅ Extracted: {item.tender_id or 'N/A'}")
+                    else:
+                        logger.warning(f"         ⚠️  Failed to extract data")
                     
                     await new_page.close()
                     
                 except Exception as e:
-                    logger.warning(f"Failed to process item {i+1}: {e}")
+                    logger.warning(f"         ❌ Failed to process item {i+1}: {e}")
                     continue
                 
                 # Small delay
@@ -369,10 +377,11 @@ class GeBIZCrawler(BaseCrawler):
             try:
                 # Look for Next button more robustly
                 # Selector: Input button with value="Next"
+                logger.debug(f"      → Checking for Next page button...")
                 next_btn = await page.query_selector("input[value='Next']")
                 
                 if next_btn and await next_btn.is_visible() and await next_btn.is_enabled():
-                    logger.info("      Clicking Next page...")
+                    logger.info(f"      ➡️  Navigating to page {page_num + 1}...")
                     
                     # Capture current first item to verify page transition
                     first_ref = ""
@@ -386,6 +395,7 @@ class GeBIZCrawler(BaseCrawler):
                     # Wait for the first item title to change (indicating new page loaded)
                     # This is crucial for JSF/AJAX sites where URL doesn't change
                     try:
+                        logger.debug(f"         → Waiting for page transition...")
                         if first_ref:
                             await page.wait_for_function(
                                 "(old_title) => {"
@@ -395,11 +405,12 @@ class GeBIZCrawler(BaseCrawler):
                                 arg=first_ref,
                                 timeout=45000  # Generous timeout for slow govt sites
                             )
+                            logger.debug(f"         ✅ Page transition detected")
                         else:
                             await page.wait_for_timeout(5000)
                             
                     except Exception as e:
-                        logger.warning(f"      timeout waiting for page change: {e}")
+                        logger.warning(f"         ⚠️  Timeout waiting for page change: {e}")
                         # If timeout, we might have stayed on same page or it's just very slow.
                         # We continue and see if we find new links.
                     
@@ -408,10 +419,10 @@ class GeBIZCrawler(BaseCrawler):
                     
                     page_num += 1
                 else:
-                    logger.info("      No next page button found or it is disabled.")
+                    logger.info(f"      ✅ No more pages (reached end)")
                     break
             except Exception as e:
-                logger.warning(f"      Pagination error: {e}")
+                logger.warning(f"      ❌ Pagination error: {e}")
                 break
             
             # Limit for testing
