@@ -1,4 +1,4 @@
-.PHONY: setup install-collector install-storage lint format run-storage run-collector help
+.PHONY: setup install-collector install-storage lint format run-storage run-crawler help
 
 PYTHON := python3
 PIP := $(PYTHON) -m pip
@@ -9,7 +9,8 @@ help:
 	@echo "  make lint            - Check code style with ruff"
 	@echo "  make format          - Format code with ruff"
 	@echo "  make run-storage     - Run the Storage API server"
-	@echo "  make run-collector   - Run the Collector spider (usage: make run-collector SPIDER=gebiz)"
+	@echo "  make run-crawler     - Run a crawler (usage: make run-crawler SOURCE=bca LIMIT=50)"
+	@echo "  make test-crawler    - Test a crawler in dry-run mode (usage: make test-crawler SOURCE=bca)"
 
 setup:
 	$(PYTHON) -m venv venv
@@ -28,5 +29,16 @@ format:
 run-storage:
 	cd storage && ../venv/bin/uvicorn src.main:app --reload
 
-run-collector:
-	cd collector && ../venv/bin/scrapy crawl $(SPIDER)
+run-crawler:
+	@if [ -z "$(SOURCE)" ]; then \
+		echo "Error: SOURCE is required. Usage: make run-crawler SOURCE=bca LIMIT=50"; \
+		exit 1; \
+	fi
+	cd collector && ../venv/bin/python main.py $(SOURCE) $(if $(LIMIT),--limit $(LIMIT),) $(if $(HEADLESS),,--no-headless)
+
+test-crawler:
+	@if [ -z "$(SOURCE)" ]; then \
+		echo "Error: SOURCE is required. Usage: make test-crawler SOURCE=bca"; \
+		exit 1; \
+	fi
+	cd collector && ../venv/bin/python main.py $(SOURCE) --limit 10 --dry-run
