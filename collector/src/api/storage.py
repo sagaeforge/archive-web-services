@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 class StorageClient:
     """Client for Storage API."""
     
-    def __init__(self, base_url: str = "http://localhost:8001"):
+    def __init__(self, base_url: str = "http://localhost:8000"):
         self.base_url = base_url.rstrip('/')
         self.headers = {"Content-Type": "application/json"}
         

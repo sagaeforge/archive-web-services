@@ -41,4 +41,4 @@ test-crawler:
 		echo "Error: SOURCE is required. Usage: make test-crawler SOURCE=bca"; \
 		exit 1; \
 	fi
-	cd collector && ../venv/bin/python main.py $(SOURCE) --limit 10 --dry-run
+	cd collector && ../venv/bin/python main.py $(SOURCE) --limit 50 --dry-run

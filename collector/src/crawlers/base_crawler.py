@@ -17,11 +17,21 @@ from datetime import datetime
 
 from src.api.storage import StorageClient
 from src.items import ProjectItem
+import sys
 
+# Configure logging for immediate output
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s [%(levelname)s] %(message)s'
+    format='%(asctime)s [%(levelname)s] %(message)s',
+    force=True,
+    handlers=[
+        logging.StreamHandler(sys.stdout)
+    ]
 )
+# Force unbuffered output
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(line_buffering=True)
+    
 logger = logging.getLogger(__name__)
 
 
@@ -31,7 +41,7 @@ class BaseCrawler(ABC):
     def __init__(
         self,
         source: str,
-        headless: bool = True,
+        headless: bool = False,
         limit: Optional[int] = None,
         dry_run: bool = False,
         max_concurrent_pages: int = 1
@@ -155,19 +165,19 @@ class BaseCrawler(ABC):
             
             logger.info(f"   --------------------------------------------------")
     
-    def print_summary(self, projects: List[ProjectItem]):
+    def print_summary(self, projects: Optional[List[ProjectItem]] = None):
         """
         Print crawling session summary.
         
         Args:
-            projects: List of all collected projects
+            projects: List of all collected projects (optional for override)
         """
         duration = (self.end_time - self.start_time).total_seconds() if self.start_time and self.end_time else 0
         
         logger.info(f"🎉 Crawling Session Complete!")
         logger.info(f"   📊 Statistics:")
         logger.info(f"      - Source: {self.source}")
-        logger.info(f"      - Total Collected: {len(projects)}")
+        logger.info(f"      - Total Collected: {len(projects) if projects else 0}")
         logger.info(f"      - Successfully Saved: {self.scraped_count}")
         logger.info(f"      - Skipped/Failed: {self.skipped_count}")
         logger.info(f"      - Duration: {duration:.2f} seconds")

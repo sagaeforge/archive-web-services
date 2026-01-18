@@ -10,8 +10,12 @@ class Project(Base):
     
     # Identification
     project_id = Column(String, unique=True, index=True) # Tender Ref No.
-    source = Column(String, index=True) # GeBIZ, LTA, etc.
+    external_reference_id = Column(String, index=True) # External ID (e.g., from source system)
+    tender_id = Column(String, index=True) # Alias for external_reference_id
+    source = Column(String, index=True) # GeBIZ, LTA, BCA, etc.
     country = Column(String, index=True) # SG, KR, etc.
+    agency = Column(String) # Issuing agency (e.g., BCA, LTA)
+    data_source = Column(String) # Data source type (e.g., api, web, pdf)
     
     # Core Info
     title = Column(String)

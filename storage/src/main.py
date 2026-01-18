@@ -21,7 +21,12 @@ class TenderDetailCreate(BaseModel):
     closing_date: Optional[str] = None
 
 class ProjectCreate(BaseModel):
-    project_id: str
+    project_id: Optional[str] = None  # Made optional, will be auto-generated
+    external_reference_id: Optional[str] = None  # Added for compatibility
+    tender_id: Optional[str] = None  # Alias for external_reference_id
+    agency: Optional[str] = None  # Added for GeBIZ
+    data_source: Optional[str] = None  # Added for tracking
+    
     source: str
     country: str
     title: Optional[str] = None
@@ -50,6 +55,24 @@ class ProjectCreate(BaseModel):
 
 @app.post("/projects/")
 def create_project(item: ProjectCreate, db: Session = Depends(get_db)):
+    import hashlib
+    
+    # Auto-generate project_id if not provided
+    if not item.project_id:
+        # Use external_reference_id, tender_id, or generate from title+source
+        if item.external_reference_id:
+            item.project_id = item.external_reference_id
+        elif item.tender_id:
+            item.project_id = item.tender_id
+        elif item.title:
+            # Generate hash from title + source
+            hash_input = f"{item.source}_{item.title}_{item.country}".encode()
+            item.project_id = hashlib.md5(hash_input).hexdigest()[:16]
+        else:
+            # Last resort: random ID
+            import uuid
+            item.project_id = str(uuid.uuid4())[:16]
+    
     # Check if exists
     db_project = db.query(project.Project).filter(project.Project.project_id == item.project_id).first()
     
