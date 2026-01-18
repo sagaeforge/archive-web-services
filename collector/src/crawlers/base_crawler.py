@@ -100,15 +100,50 @@ class BaseCrawler(ABC):
         
         try:
             async with async_playwright() as p:
-                browser = await p.chromium.launch(headless=self.headless)
+                # Launch browser with anti-detection args
+                browser = await p.chromium.launch(
+                    headless=self.headless,
+                    args=[
+                        '--disable-blink-features=AutomationControlled',
+                        '--no-sandbox',
+                        '--disable-setuid-sandbox',
+                        '--disable-infobars',
+                        '--window-position=0,0',
+                        '--ignore-certificate-errors',
+                        '--ignore-ssl-errors',
+                        '--user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+                    ]
+                )
                 logger.info(f"🌐 Browser launched (headless={self.headless})")
+                
+                # Create context with specific viewport and user agent
+                context = await browser.new_context(
+                    viewport={'width': 1920, 'height': 1080},
+                    user_agent='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+                )
                 
                 try:
                     # Call source-specific scraping logic
+                    # Note: We pass the context or create a page from it in scrape_data
+                    # BaseCrawler.scrape_data signature expects browser, so we'll adapt in the subclass
+                    # or update logic here. Since scrape_data takes browser, let's keep passing browser
+                    # but inside scrape_data, we should use new_page from a context if possible.
+                    # For now, let's stick to passing browser and let subclass handle context if needed,
+                    # OR we can pass the context if we change the signature.
+                    # To minimize changes, we'll assign the context as an attribute or use it directly.
+                    
+                    # Actually, standard scrape_data takes browser. 
+                    # We can monkey-patch browser.new_page to use our context without breaking signature
+                    original_new_page = browser.new_page
+                    async def new_context_page(**kwargs):
+                        return await context.new_page()
+                    browser.new_page = new_context_page
+                    
                     projects = await self.scrape_data(browser)
                     logger.info(f"📊 Total data collected: {len(projects)} items")
                     
                 finally:
+                    await context.close()
                     await browser.close()
                     logger.info("🌐 Browser closed")
             

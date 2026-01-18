@@ -124,12 +124,19 @@ class GeBIZCrawler(BaseCrawler):
             
             # Click Advanced Search link
             logger.info(f"   → Opening Advanced Search...")
-            advanced_search_link = await page.query_selector('a:has-text("Advanced Search")')
-            if advanced_search_link:
-                await advanced_search_link.click()
-                await page.wait_for_load_state("networkidle")
-            else:
-                logger.warning("   ⚠️  Advanced Search link not found, using basic search")
+            try:
+                # Try specific class first, then text fallback
+                advanced_search_link = await page.query_selector('a.subBannerSearchBar_SEARCH-LINK')
+                if not advanced_search_link:
+                    advanced_search_link = await page.query_selector('a:has-text("Advanced Search")')
+                
+                if advanced_search_link:
+                    await advanced_search_link.click()
+                    await page.wait_for_load_state("networkidle")
+                else:
+                    raise Exception("Advanced Search link not found")
+            except Exception as e:
+                logger.warning(f"   ⚠️  Could not enter Advanced Search: {e}")
                 # Fallback to basic search
                 await self.perform_basic_search(page, "Construction")
                 web_results = await self.scrape_search_results(page, max_items=self.limit)
@@ -139,27 +146,56 @@ class GeBIZCrawler(BaseCrawler):
             # Select Procurement Category: Construction
             logger.info(f"   → Selecting Procurement Category: Construction...")
             try:
-                # Click on Procurement Category dropdown/selector
-                category_selector = await page.query_selector('select[name*="category"], select[name*="procurement"]')
-                if category_selector:
-                    # If it's a select dropdown
-                    await category_selector.select_option(label="Construction")
-                else:
-                    # If it's a checkbox/tree structure, find Construction checkbox
-                    construction_checkbox = await page.query_selector('input[type="checkbox"][value*="Construction"], label:has-text("Construction")')
-                    if construction_checkbox:
-                        await construction_checkbox.click()
-                    else:
-                        logger.warning("   ⚠️  Could not find Construction category selector")
+                # 1. Click Procurement Category dropdown button
+                # Selector: Input button next to "Procurement Category" label
+                # Note: The label text is inside a span, so we use contains(., ...) instead of text()=...
+                category_btn = await page.wait_for_selector(
+                    '//label[contains(., "Procurement Category")]/following::input[contains(@class, "selectManyMenu_BUTTON")][1]', 
+                    state='visible', 
+                    timeout=10000
+                )
+                await category_btn.click()
                 
+                # 2. Wait for dropdown list
                 await page.wait_for_timeout(1000)
                 
-                # Click Search button
+                # 3. Direct click on Construction Group Checkbox (Do NOT filter, as filtering hides the group checkbox)
+                await page.evaluate("""
+                    () => {
+                        // Find the specific construction group checkbox by ID pattern
+                        const checkboxes = Array.from(document.querySelectorAll('input[type="checkbox"]'));
+                        // Look for ID containing 'GroupOption_Construction'
+                        let target = checkboxes.find(c => c.id && c.id.includes('GroupOption_Construction'));
+                        
+                        if (target) {
+                            if (!target.checked) {
+                                target.click();
+                            }
+                        } else {
+                             // Fallback: Find by label text if ID changed
+                            const labels = Array.from(document.querySelectorAll('label'));
+                            const label = labels.find(l => l.textContent.trim() === 'Construction');
+                            if (label) {
+                                target = document.getElementById(label.getAttribute('for'));
+                                if (target && !target.checked) target.click();
+                            }
+                            
+                            if (!target) throw new Error('Construction group checkbox not found (Direct access)');
+                        }
+                    }
+                """)
+                
+                logger.info("      Selected 'Construction' group (Directly)")
+                
+                # 4. Close dropdown (click label to close)
+                await page.click('label:has-text("Procurement Category")')
+                await page.wait_for_timeout(500)
+                
+                # 6. Click Search Button
                 logger.info(f"   → Submitting search...")
-                search_button = await page.query_selector('input[type="submit"][value*="Search"], button:has-text("Search")')
-                if search_button:
-                    await search_button.click()
-                    await page.wait_for_load_state("networkidle")
+                search_btn = await page.wait_for_selector('input[id$="buttonSearch"]', state='visible', timeout=5000)
+                await search_btn.click()
+                await page.wait_for_load_state("networkidle")
                 
             except Exception as e:
                 logger.error(f"   ❌ Failed to use Advanced Search: {e}")
