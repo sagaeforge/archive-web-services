@@ -288,9 +288,20 @@ class GeBIZCrawler(BaseCrawler):
             except Exception:
                 logger.warning("Timeout waiting for networkidle, checking for results anyway...")
             
-            await page.wait_for_selector('a.commandLink_TITLE-BLUE', timeout=60000)
-            
-            logger.info(f"   Search completed for '{keyword}'")
+            # Check if results exist (with timeout)
+            try:
+                await page.wait_for_selector('a.commandLink_TITLE-BLUE', timeout=10000)
+                logger.info(f"   Search completed for '{keyword}'")
+            except Exception:
+                # No results found - check for "No records found" message
+                no_results = await page.query_selector('text="No records found"')
+                if no_results or not await page.query_selector('a.commandLink_TITLE-BLUE'):
+                    logger.warning(f"   ⚠️  No results found for '{keyword}'")
+                    return  # Exit gracefully
+                else:
+                    logger.error(f"Search failed: Could not find results or error message")
+                    await page.screenshot(path="search_failure.png")
+                    raise
             
         except Exception as e:
             logger.error(f"Search failed: {e}")
@@ -321,6 +332,11 @@ class GeBIZCrawler(BaseCrawler):
             # Get all tender links on current page
             links = await page.query_selector_all('a.commandLink_TITLE-BLUE')
             count = len(links)
+            
+            if count == 0:
+                logger.warning(f"      ⚠️  No items found on page {page_num}")
+                break
+            
             logger.info(f"      Found {count} items")
             
             # Process each item
