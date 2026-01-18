@@ -27,36 +27,31 @@ logger = logging.getLogger(__name__)
 class GeBIZCrawler(BaseCrawler):
     """GeBIZ-specific crawler implementation."""
     
-    # Category keywords for construction filtering
-    CONSTRUCTION_CATEGORIES = [
+    # Procurement Categories for GeBIZ Advanced Search
+    # Based on GeBIZ's Construction category hierarchy
+    PROCUREMENT_CATEGORIES = [
+        'Construction'  # Main category that includes all subcategories
+    ]
+    
+    # Optional: Specific subcategories if needed for finer control
+    # CONSTRUCTION_SUBCATEGORIES = [
+    #     'Asphalt Works & Road Marking',
+    #     'Civil Engineering',
+    #     'Concrete Products & Repairs',
+    #     'Demolition',
+    #     'General Building & Minor Construction Works',
+    #     'Piling',
+    #     'Renovation Supplies & Services',
+    #     # ... add more as needed
+    # ]
+    
+    # API Keywords for data.gov.sg (still useful for API filtering)
+    API_KEYWORDS = [
         'Construction',
         'Building',
         'Civil Engineering',
-        'Architectural',
-        'Renovation',
         'Infrastructure',
-        'Road',
-        'Bridge',
-        'Structural',
-        'Demolition',
-        'Piling',
-        'Concrete',
-        'Earthworks',
-        'Electrical',
-        'Mechanical',
-        'Plumbing'
-    ]
-    
-    # Construction-specific search keywords
-    # Using more specific terms to reduce false positives
-    SEARCH_KEYWORDS = [
-        'Construction',
-        'Building Works',
-        'Civil Engineering',
-        'Infrastructure Development',
-        'Renovation Works',
-        'Piling Works',
-        'Mechanical and Electrical'  # More specific than 'M&E'
+        'Renovation'
     ]
     
     def __init__(
@@ -96,9 +91,9 @@ class GeBIZCrawler(BaseCrawler):
             Dictionary mapping tender_no to tender data
         """
         logger.info(f"📡 Fetching construction tenders from data.gov.sg API")
-        logger.info(f"📡 Using {len(self.SEARCH_KEYWORDS)} keywords")
+        logger.info(f"📡 Using {len(self.API_KEYWORDS)} keywords")
         
-        api_tenders = get_construction_tenders(keywords=self.SEARCH_KEYWORDS, limit=None)
+        api_tenders = get_construction_tenders(keywords=self.API_KEYWORDS, limit=None)
         api_lookup = {t.get('tender_no'): t for t in api_tenders}
         
         self.api_tender_count = len(api_lookup)
