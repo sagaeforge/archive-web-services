@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Depends, HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from .database import engine, Base, get_db
 from .models import project, tender_detail
 from pydantic import BaseModel
@@ -121,7 +121,14 @@ def create_project(item: ProjectCreate, db: Session = Depends(get_db)):
 
 @app.get("/projects/")
 def list_projects(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    return db.query(project.Project).offset(skip).limit(limit).all()
+    return db.query(project.Project).options(joinedload(project.Project.tender_detail)).offset(skip).limit(limit).all()
+
+@app.get("/projects/{project_id}")
+def get_project(project_id: str, db: Session = Depends(get_db)):
+    p = db.query(project.Project).options(joinedload(project.Project.tender_detail)).filter(project.Project.project_id == project_id).first()
+    if not p and project_id.isdigit():
+        p = db.query(project.Project).options(joinedload(project.Project.tender_detail)).filter(project.Project.id == int(project_id)).first()
+    return p
 
 @app.get("/health")
 def health_check():

@@ -206,7 +206,7 @@ class GeBIZCrawler(BaseCrawler):
             
             # --- 1. Scrape OPEN tenders ---
             logger.info(f"   [OPEN] Scraping tenders...")
-            open_results = await self.scrape_search_results(page, max_items=self.limit)
+            open_results = await self.scrape_search_results(page, max_items=self.limit, origin_status='Open')
             
             # Deduplicate and Add Open Results
             new_open = 0
@@ -260,7 +260,7 @@ class GeBIZCrawler(BaseCrawler):
                 # Scrape Closed Results
                 current_limit = self.limit - len(all_web_results) if self.limit else None
                 logger.info(f"   [CLOSED] Scraping tenders...")
-                closed_results = await self.scrape_search_results(page, max_items=current_limit)
+                closed_results = await self.scrape_search_results(page, max_items=current_limit, origin_status='Closed')
                 
                 # Deduplicate and Add Closed Results
                 new_closed = 0
@@ -373,7 +373,7 @@ class GeBIZCrawler(BaseCrawler):
         logger.info(f"      - Skipped: {self.skipped_count}")
 
     
-    async def scrape_search_results(self, page: Page, max_items: Optional[int] = None) -> List[ProjectItem]:
+    async def scrape_search_results(self, page: Page, max_items: Optional[int] = None, origin_status: str = 'Open') -> List[ProjectItem]:
         """
         Scrape all search results with pagination.
         
@@ -437,7 +437,7 @@ class GeBIZCrawler(BaseCrawler):
                     
                     # Parse detail page
                     logger.debug(f"         → Parsing detail page...")
-                    item = await self.parse_detail_page(new_page, list_title)
+                    item = await self.parse_detail_page(new_page, list_title, origin_status=origin_status)
                     if item:
                         results.append(item)
                         logger.info(f"         ✅ Extracted: {item.tender_id or 'N/A'}")
@@ -563,7 +563,7 @@ class GeBIZCrawler(BaseCrawler):
             category = web_item.category or ''
             is_construction = any(
                 keyword.lower() in category.lower()
-                for keyword in self.CONSTRUCTION_CATEGORIES
+                for keyword in self.API_KEYWORDS
             )
             
             if is_construction:
@@ -590,19 +590,21 @@ class GeBIZCrawler(BaseCrawler):
             dt = datetime.strptime(date_str, "%d %b %Y")
             return dt.isoformat()
         except ValueError:
-            # Try with time if needed, or just return original string if we can't strict parse
-            # But the field type is Optional[datetime] in Pydantic? 
-            # In items.py: published_date: Optional[str] -> No, let's check items.py.
-            # Usually strict datetime is better, but fallback to string or ignore time.
-            return date_str
+            try:
+                # Try format with time: 13 Feb 2026 04:00PM
+                dt = datetime.strptime(date_str, "%d %b %Y %I:%M%p")
+                return dt.isoformat()
+            except ValueError:
+                return date_str
 
-    async def parse_detail_page(self, page: Page, list_title: str = None) -> Optional[ProjectItem]:
+    async def parse_detail_page(self, page: Page, list_title: str = None, origin_status: str = 'Open') -> Optional[ProjectItem]:
         """
         Parse tender detail page.
         
         Args:
             page: Playwright page
             list_title: Title from list page (for fallback)
+            origin_status: 'Open' or 'Closed' based on the tab we are scraping from
             
         Returns:
             ProjectItem object or None
@@ -701,14 +703,21 @@ class GeBIZCrawler(BaseCrawler):
                 item.tender_detail.published_date = self.parse_date((await pub_date_el.text_content()).strip())
             
             # Closing Date
-            close_date_el = await page.query_selector('td:has-text("Closing On") + td')
-            if not close_date_el:
-                 close_date_el = await page.query_selector('td:has-text("Closing Date") + td')
+            # Use JS to find text containing "Closing" and get value, handling generic table structures
+            close_date_text = await page.evaluate("""() => {
+                 const cells = Array.from(document.querySelectorAll('td'));
+                 // Look for cell containing "Closing Date" or "Closing On"
+                 const label = cells.find(c => c.innerText.includes('Closing Date') || c.innerText.includes('Closing On'));
+                 if (label && label.nextElementSibling) {
+                     return label.nextElementSibling.innerText.trim();
+                 }
+                 return null;
+            }""")
 
-            if close_date_el:
-                item.tender_detail.closing_date = self.parse_date((await close_date_el.text_content()).strip())
+            if close_date_text:
+                item.tender_detail.closing_date = self.parse_date(close_date_text)
             else:
-                 # Try status box
+                 # Try status box as fallback
                  status_text = await page.evaluate("""() => {
                      const divs = Array.from(document.querySelectorAll('div'));
                      const statusDiv = divs.find(d => d.innerText.includes('Closing on') || d.innerText.includes('Closed on'));
@@ -755,6 +764,9 @@ class GeBIZCrawler(BaseCrawler):
                      if not any(char.isdigit() for char in text):
                          consultants.append(text)
             
+            # Deduplicate
+            consultants = list(dict.fromkeys(consultants))  # Preserve order
+            
             if consultants:
                 item.consultant = ", ".join(consultants[:2]) # Top 2 contacts
 
@@ -792,17 +804,27 @@ class GeBIZCrawler(BaseCrawler):
 
             else:
                 # Infer status if not awarded
-                status_text = await page.evaluate("""() => {
-                     const divs = Array.from(document.querySelectorAll('div'));
-                     const statusDiv = divs.find(d => d.innerText.includes('Closing on') || d.innerText.includes('Closed'));
-                     return statusDiv ? statusDiv.innerText : null;
-                }""")
-                
-                if status_text and "Closed" in status_text:
-                     item.tender_detail.opportunity_status = 'Closed' 
-                     item.status = 'Pending Award' 
+                # Use origin_status (Open/Closed tab) as primary indicator
+                if origin_status == 'Open':
+                    item.tender_detail.opportunity_status = 'Open'
+                    item.status = 'Open'
+                elif origin_status == 'Closed':
+                     item.tender_detail.opportunity_status = 'Closed'
+                     item.status = 'Pending Award' # Assumed if not in Awarded block
                 else:
-                     item.tender_detail.opportunity_status = 'Open'
+                    # Fallback logic
+                    status_text = await page.evaluate("""() => {
+                         const divs = Array.from(document.querySelectorAll('div'));
+                         const statusDiv = divs.find(d => d.innerText.includes('Closing on') || d.innerText.includes('Closed'));
+                         return statusDiv ? statusDiv.innerText : null;
+                    }""")
+                    
+                    if status_text and "Closed" in status_text:
+                         item.tender_detail.opportunity_status = 'Closed' 
+                         item.status = 'Pending Award' 
+                    else:
+                         item.tender_detail.opportunity_status = 'Open'
+                         item.status = 'Open'
 
             # --- Extract Award Details (if available) ---
             # --- Extract Award Details (if available) ---
