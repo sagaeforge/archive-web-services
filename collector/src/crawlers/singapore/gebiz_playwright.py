@@ -120,98 +120,128 @@ class GeBIZCrawler(BaseCrawler):
         page = await browser.new_page()
         
         try:
-            for keyword in self.SEARCH_KEYWORDS:
-                # Check global limit
-                if self.limit and len(all_web_results) >= self.limit:
-                    logger.info(f"🛑 Global limit ({self.limit}) reached. Stopping search.")
-                    break
-
-                logger.info(f"🔍 Starting search for keyword: '{keyword}'")
-                
-                try:
-                    # Go to GeBIZ home for fresh search
-                    await page.goto("https://www.gebiz.gov.sg/")
-                    await page.wait_for_load_state("networkidle")
-                    
-                    # Perform search
-                    await self.perform_search(page, keyword)
-                    
-                    # --- 1. Scrape OPEN tenders ---
-                    current_limit = self.limit - len(all_web_results) if self.limit else None
-                    if current_limit is not None and current_limit <= 0:
-                        break
-                    
-                    logger.info(f"   [OPEN] Scraping tenders for '{keyword}'...")
-                    open_results = await self.scrape_search_results(page, max_items=current_limit)
-                    
-                    # Deduplicate and Add Open Results
-                    new_open = 0
-                    for item in open_results:
-                        key = item.external_reference_id or item.title
-                        if key and key not in all_web_results:
-                            all_web_results[key] = item
-                            new_open += 1
-                    logger.info(f"      Found {len(open_results)} OPEN items ({new_open} new)")
-
-                    # Check limit again before switching to Closed
-                    current_limit = self.limit - len(all_web_results) if self.limit else None
-                    if current_limit is not None and current_limit <= 0:
-                        break
-
-                    # --- 2. Scrape CLOSED tenders ---
-                    logger.info(f"   [CLOSED] Switching to Closed tab...")
-                    
-                    # Capture first item text to detect change
-                    first_ref = ""
-                    current_links = await page.query_selector_all('a.commandLink_TITLE-BLUE')
-                    if current_links:
-                        first_ref = (await current_links[0].text_content()).strip()
-
-                    # Click "Closed" tab
-                    closed_tab = await page.query_selector("input.formTabBar_TAB-BUTTON[value^='Closed']")
-                    if not closed_tab:
-                         closed_tab = await page.query_selector('input[value^="Closed"]')
-                    
-                    if closed_tab:
-                        await closed_tab.click()
-                        
-                        # Wait for content change
-                        try:
-                            if first_ref:
-                                await page.wait_for_function(
-                                    "(old_title) => {"
-                                    "  const el = document.querySelector('a.commandLink_TITLE-BLUE');"
-                                    "  return el && el.innerText.trim() !== old_title;"
-                                    "}",
-                                    arg=first_ref,
-                                    timeout=10000 
-                                )
-                            else:
-                                await page.wait_for_load_state('networkidle')
-                                await page.wait_for_timeout(2000)
-                        except Exception:
-                            logger.warning("      Timeout waiting for Closed tab load")
-                        
-                        # Scrape Closed Results
-                        current_limit = self.limit - len(all_web_results) if self.limit else None
-                        logger.info(f"   [CLOSED] Scraping tenders for '{keyword}'...")
-                        closed_results = await self.scrape_search_results(page, max_items=current_limit)
-                        
-                        # Deduplicate and Add Closed Results
-                        new_closed = 0
-                        for item in closed_results:
-                            key = item.external_reference_id or item.title
-                            if key and key not in all_web_results:
-                                all_web_results[key] = item
-                                new_closed += 1
-                        logger.info(f"      Found {len(closed_results)} CLOSED items ({new_closed} new)")
-
+            # Use Advanced Search with Procurement Category = Construction
+            logger.info(f"🔍 Using Advanced Search with Procurement Category: Construction")
+            
+            # Navigate to GeBIZ Advanced Search
+            await page.goto("https://www.gebiz.gov.sg/")
+            await page.wait_for_load_state("networkidle")
+            
+            # Click Advanced Search link
+            logger.info(f"   → Opening Advanced Search...")
+            advanced_search_link = await page.query_selector('a:has-text("Advanced Search")')
+            if advanced_search_link:
+                await advanced_search_link.click()
+                await page.wait_for_load_state("networkidle")
+            else:
+                logger.warning("   ⚠️  Advanced Search link not found, using basic search")
+                # Fallback to basic search
+                await self.perform_basic_search(page, "Construction")
+                web_results = await self.scrape_search_results(page, max_items=self.limit)
+                self.web_result_count = len(web_results)
+                return web_results
+            
+            # Select Procurement Category: Construction
+            logger.info(f"   → Selecting Procurement Category: Construction...")
+            try:
+                # Click on Procurement Category dropdown/selector
+                category_selector = await page.query_selector('select[name*="category"], select[name*="procurement"]')
+                if category_selector:
+                    # If it's a select dropdown
+                    await category_selector.select_option(label="Construction")
+                else:
+                    # If it's a checkbox/tree structure, find Construction checkbox
+                    construction_checkbox = await page.query_selector('input[type="checkbox"][value*="Construction"], label:has-text("Construction")')
+                    if construction_checkbox:
+                        await construction_checkbox.click()
                     else:
-                        logger.warning("      Could not find 'Closed' tab")
-                    
-                except Exception as e:
-                    logger.error(f"Error processing keyword '{keyword}': {e}")
-                    continue
+                        logger.warning("   ⚠️  Could not find Construction category selector")
+                
+                await page.wait_for_timeout(1000)
+                
+                # Click Search button
+                logger.info(f"   → Submitting search...")
+                search_button = await page.query_selector('input[type="submit"][value*="Search"], button:has-text("Search")')
+                if search_button:
+                    await search_button.click()
+                    await page.wait_for_load_state("networkidle")
+                
+            except Exception as e:
+                logger.error(f"   ❌ Failed to use Advanced Search: {e}")
+                logger.info(f"   → Falling back to basic search...")
+                await page.goto("https://www.gebiz.gov.sg/")
+                await page.wait_for_load_state("networkidle")
+                await self.perform_basic_search(page, "Construction")
+            
+            # --- 1. Scrape OPEN tenders ---
+            logger.info(f"   [OPEN] Scraping tenders...")
+            open_results = await self.scrape_search_results(page, max_items=self.limit)
+            
+            # Deduplicate and Add Open Results
+            new_open = 0
+            for item in open_results:
+                key = item.external_reference_id or item.title
+                if key and key not in all_web_results:
+                    all_web_results[key] = item
+                    new_open += 1
+            logger.info(f"      Found {len(open_results)} OPEN items ({new_open} new)")
+
+            # Check limit
+            if self.limit and len(all_web_results) >= self.limit:
+                web_results = list(all_web_results.values())
+                self.web_result_count = len(web_results)
+                return web_results
+
+            # --- 2. Scrape CLOSED tenders ---
+            logger.info(f"   [CLOSED] Switching to Closed tab...")
+            
+            # Capture first item text to detect change
+            first_ref = ""
+            current_links = await page.query_selector_all('a.commandLink_TITLE-BLUE')
+            if current_links:
+                first_ref = (await current_links[0].text_content()).strip()
+
+            # Click "Closed" tab
+            closed_tab = await page.query_selector("input.formTabBar_TAB-BUTTON[value^='Closed']")
+            if not closed_tab:
+                 closed_tab = await page.query_selector('input[value^="Closed"]')
+            
+            if closed_tab:
+                await closed_tab.click()
+                
+                # Wait for content change
+                try:
+                    if first_ref:
+                        await page.wait_for_function(
+                            "(old_title) => {"
+                            "  const el = document.querySelector('a.commandLink_TITLE-BLUE');"
+                            "  return el && el.innerText.trim() !== old_title;"
+                            "}",
+                            arg=first_ref,
+                            timeout=10000 
+                        )
+                    else:
+                        await page.wait_for_load_state('networkidle')
+                        await page.wait_for_timeout(2000)
+                except Exception:
+                    logger.warning("      Timeout waiting for Closed tab load")
+                
+                # Scrape Closed Results
+                current_limit = self.limit - len(all_web_results) if self.limit else None
+                logger.info(f"   [CLOSED] Scraping tenders...")
+                closed_results = await self.scrape_search_results(page, max_items=current_limit)
+                
+                # Deduplicate and Add Closed Results
+                new_closed = 0
+                for item in closed_results:
+                    key = item.external_reference_id or item.title
+                    if key and key not in all_web_results:
+                        all_web_results[key] = item
+                        new_closed += 1
+                logger.info(f"      Found {len(closed_results)} CLOSED items ({new_closed} new)")
+
+            else:
+                logger.warning("      Could not find 'Closed' tab")
             
             web_results = list(all_web_results.values())
             self.web_result_count = len(web_results)
@@ -221,46 +251,9 @@ class GeBIZCrawler(BaseCrawler):
         finally:
             await page.close()
     
-    async def scrape_data(self, browser: Browser) -> List[ProjectItem]:
+    async def perform_basic_search(self, page: Page, keyword: str):
         """
-        Main scraping logic for GeBIZ.
-        Combines API data with web scraping.
-        
-        Args:
-            browser: Playwright browser instance provided by BaseCrawler
-            
-        Returns:
-            List of matched and merged ProjectItem objects
-        """
-        # Step 1: Fetch API data (no browser needed)
-        api_lookup = self.fetch_api_data()
-        
-        # Step 2: Scrape web data (using provided browser)
-        web_results = await self.scrape_web_data(browser)
-        logger.info(f"   Total unique web results: {len(web_results)} items")
-        
-        # Step 3: Match and merge
-        logger.info("🔗 Matching API data with web results...")
-        matched_projects = self.match_and_merge(api_lookup, web_results)
-        
-        self.matched_count = len(matched_projects)
-        logger.info(f"✅ Matched {self.matched_count} projects")
-        
-        return matched_projects
-    
-    def print_summary(self, projects: Optional[List[ProjectItem]] = None):
-        """Print GeBIZ-specific summary with additional statistics."""
-        logger.info(f"🎉 Crawling Session Complete!")
-        logger.info(f"   📊 Statistics:")
-        logger.info(f"      - API Tenders Fetched: {self.api_tender_count}")
-        logger.info(f"      - Web Search Results: {self.web_result_count}")
-        logger.info(f"      - Matched/Processed: {self.matched_count}")
-        logger.info(f"      - Successfully Saved: {self.scraped_count}")
-        logger.info(f"      - Skipped: {self.skipped_count}")
-    
-    async def perform_search(self, page: Page, keyword: str):
-        """
-        Perform search on GeBIZ homepage.
+        Perform basic keyword search on GeBIZ homepage (fallback method).
         
         Args:
             page: Playwright page
@@ -310,6 +303,44 @@ class GeBIZCrawler(BaseCrawler):
             # Take screenshot on failure
             await page.screenshot(path="search_failure.png")
             raise
+    
+    async def scrape_data(self, browser: Browser) -> List[ProjectItem]:
+        """
+        Main scraping logic for GeBIZ.
+        Combines API data with web scraping.
+        
+        Args:
+            browser: Playwright browser instance provided by BaseCrawler
+            
+        Returns:
+            List of matched and merged ProjectItem objects
+        """
+        # Step 1: Fetch API data (no browser needed)
+        api_lookup = self.fetch_api_data()
+        
+        # Step 2: Scrape web data (using provided browser)
+        web_results = await self.scrape_web_data(browser)
+        logger.info(f"   Total unique web results: {len(web_results)} items")
+        
+        # Step 3: Match and merge
+        logger.info("🔗 Matching API data with web results...")
+        matched_projects = self.match_and_merge(api_lookup, web_results)
+        
+        self.matched_count = len(matched_projects)
+        logger.info(f"✅ Matched {self.matched_count} projects")
+        
+        return matched_projects
+    
+    def print_summary(self, projects: Optional[List[ProjectItem]] = None):
+        """Print GeBIZ-specific summary with additional statistics."""
+        logger.info(f"🎉 Crawling Session Complete!")
+        logger.info(f"   📊 Statistics:")
+        logger.info(f"      - API Tenders Fetched: {self.api_tender_count}")
+        logger.info(f"      - Web Search Results: {self.web_result_count}")
+        logger.info(f"      - Matched/Processed: {self.matched_count}")
+        logger.info(f"      - Successfully Saved: {self.scraped_count}")
+        logger.info(f"      - Skipped: {self.skipped_count}")
+
     
     async def scrape_search_results(self, page: Page, max_items: Optional[int] = None) -> List[ProjectItem]:
         """
