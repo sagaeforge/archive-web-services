@@ -1,0 +1,58 @@
+# 빌드 결과물
+.next/
+out/
+dist/
+build/
+
+# 캐시
+.cache/
+.npm/
+.yarn/
+.eslintcache
+
+# 로그
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# 의존성
+node_modules/
+.pnp/
+.pnp.js
+
+# 환경 설정
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# IDE 관련
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# 테스트 관련
+coverage/
+.nyc_output/
+
+# 기타
+*.pem
+*.key
+*.cert
+
+# 프로젝트 메타 정보
+# 프로젝트 이름: Knowhow Base Frontend
+# 프로젝트 타입: Next.js 기반 마크다운 노트 앱
+# 주요 기능: 
+# - 마크다운 파일 그래프 시각화
+# - Obsidian 스타일 인터페이스
+# - 노트 간 연결 관계 표시
+# 기술 스택:
+# - Next.js
+# - TypeScript
+# - Graph Visualization
+# - Markdown Parser 
