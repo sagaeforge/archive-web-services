@@ -18,6 +18,24 @@ services:
       timeout: 5s
       retries: 5
 
+  # MinIO 스토리지 서비스 (S3 호환 오브젝트 스토리지)
+  minio:
+    image: minio/minio:latest
+    volumes:
+      - minio_data:/data
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+    ports:
+      - "9000:9000" # API 포트
+      - "9001:9001" # 콘솔 포트
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
   # 마크다운 파일 저장소 컨테이너
   markdown_storage:
     image: alpine:latest
@@ -25,10 +43,9 @@ services:
       - markdown_data:/data
     command: tail -f /dev/null
     restart: unless-stopped
-    ports:
-      - "9000:9000" # 개발 환경에서만 필요한 경우 포트 추가 (필요시)
 
 volumes:
   postgres_data:
   markdown_data:
+  minio_data:
     driver: local

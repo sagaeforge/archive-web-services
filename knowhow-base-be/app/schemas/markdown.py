@@ -105,6 +105,7 @@ class StorageConfig(BaseModel):
     local_temp_path: Optional[str] = Field(
         None, description="Docker 임시 파일 저장 경로 (로컬)"
     )
+    endpoint_url: Optional[str] = Field(None, description="S3 엔드포인트 URL")
     bucket_name: Optional[str] = Field(None, description="S3 버킷 이름")
     region: Optional[str] = Field(None, description="S3 리전")
     access_key: Optional[str] = Field(None, description="S3 액세스 키")

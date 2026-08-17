@@ -14,6 +14,7 @@ python-multipart==0.0.20
 boto3==1.37.37
 pyyaml==6.0.2
 gevent==25.4.1
+uuid7==0.1.0
 
 # 개발 의존성
 pytest==8.0.0

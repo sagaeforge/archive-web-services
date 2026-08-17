@@ -333,7 +333,7 @@ class FileStorageFactory:
         스토리지 타입과 설정에 따라 적절한 파일 스토리지 객체 생성
 
         Args:
-            storage_type: 스토리지 타입 ("local", "docker" 또는 "s3"), None이면 설정 서비스에서 가져옴
+            storage_type: 스토리지 타입 ("local"), None이면 설정 서비스에서 가져옴
             config: 스토리지 구성 정보, None이면 설정 서비스에서 가져옴
             current_user: 현재 로그인한 사용자 객체, None이면 기본 저장소 사용
 
@@ -352,10 +352,14 @@ class FileStorageFactory:
                 config_dict = config_service.get_raw_config()
                 if config is None:
                     config = config_dict
+
+            # 스토리지 타입 가져오기 (항상 local 사용)
+            storage_type = "local"
         except ImportError:
             # 서비스를 사용할 수 없는 경우 기본값 사용
             if config is None:
                 config = {"base_path": "./data"}
+            storage_type = "local"
 
         # 사용자별 저장소 경로 설정
         base_path = config.get("base_path", "./data")
@@ -386,7 +390,7 @@ class FileStorageFactory:
             except Exception as e:
                 print(f"사용자 디렉토리 생성 오류: {e}")
 
-        # Docker, S3 대신 항상 로컬 파일 시스템 사용
+        # LocalFileStorage만 사용
         return LocalFileStorage(config.get("base_path", "./data"))
 
     @staticmethod

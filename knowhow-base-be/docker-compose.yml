@@ -18,6 +18,25 @@ services:
       timeout: 5s
       retries: 5
 
+  # MinIO 스토리지 서비스 (S3 호환 오브젝트 스토리지)
+  minio:
+    image: minio/minio:latest
+    volumes:
+      - minio_data:/data
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+    command: server /data --console-address ":9001"
+    restart: unless-stopped
+    ports:
+      - "9000:9000" # API 포트
+      - "9001:9001" # 콘솔 포트
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
   # 마크다운 파일 저장소 컨테이너
   markdown_storage:
     image: alpine:latest
@@ -38,6 +57,8 @@ services:
         condition: service_healthy
       markdown_storage:
         condition: service_started
+      minio:
+        condition: service_healthy
     environment:
       - POSTGRES_SERVER=db
       - POSTGRES_USER=postgres
@@ -45,14 +66,13 @@ services:
       - POSTGRES_DB=knowhow
       - POSTGRES_PORT=5432
       - DATABASE_URL=postgresql://postgres:password@db:5432/knowhow
-      - STORAGE_TYPE=docker
-      - DOCKER_CONTAINER_NAME=markdown_storage
-      - DOCKER_CONTAINER_PATH=/data
-      - DOCKER_LOCAL_TEMP_PATH=/tmp/docker_storage
+      - STORAGE_TYPE=local
+      - STORAGE_BASE_PATH=/app/data/markdown
     volumes:
-      - ./tmp_storage:/tmp/docker_storage
+      - ./app_data:/app/data
       - /var/run/docker.sock:/var/run/docker.sock
 
 volumes:
   postgres_data:
   markdown_data:
+  minio_data:
