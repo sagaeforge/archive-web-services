@@ -1,0 +1,7 @@
+spring:
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    url: ${storage.url}
+    user: ${storage.user}
+    password: ${storage.password}

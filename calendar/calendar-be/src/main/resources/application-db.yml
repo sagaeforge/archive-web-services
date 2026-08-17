@@ -1,0 +1,12 @@
+spring:
+  jpa:
+    database: postgresql
+    hibernate:
+      ddl-auto: create
+  datasource:
+    hikari:
+      maximum-pool-size: 4
+    url: ${storage.url}
+    username: ${storage.user}
+    password: ${storage.password}
+    driver-class-name: org.postgresql.Driver

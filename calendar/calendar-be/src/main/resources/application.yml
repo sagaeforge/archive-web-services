@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: calendar-be
+  profiles:
+    include:
+    - oauth
+    - db
+    - flyway
+
+storage:
+  url: ${DB_URL:jdbc:postgresql://localhost:5432/calendar}
+  user: ${DB_USER:postgres}
+  password: ${DB_PASSWORD}
+
+springdoc:
+  api-docs:
+    path: /api-docs

@@ -1,0 +1,12 @@
+# 실제 값은 환경변수로 주입합니다.
+#   GOOGLE_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com
+#   GOOGLE_CLIENT_SECRET=GOCSPX-xxxxxxxx
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            scope: profile,email
