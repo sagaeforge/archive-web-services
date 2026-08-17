@@ -1,0 +1,376 @@
+.calendar {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+}
+
+.month {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.week {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.calendarHeader {
+    padding: 10px;
+    background-color: var(--bg-dark-secondary);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 10;
+}
+
+.navButton {
+    border: none;
+    background: none;
+    font-size: 18px;
+    cursor: pointer;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-primary);
+}
+
+.navButton:hover {
+    background-color: var(--hover-color);
+}
+
+.currentMonth {
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.todayButton {
+    border: 1px solid var(--border-color);
+    background-color: transparent;
+    color: var(--text-primary);
+    padding: 5px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.todayButton:hover {
+    background-color: var(--hover-color);
+}
+
+.calendarBody {
+    flex: 1;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    -ms-overflow-style: auto;
+    padding: 0;
+    scroll-behavior: smooth;
+    position: relative;
+}
+
+.calendarBody::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.calendarBody::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.calendarBody::-webkit-scrollbar-thumb {
+    background-color: var(--border-color);
+    border-radius: 4px;
+}
+
+.weekdaysHeader {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    padding: 10px 0;
+    background-color: var(--bg-dark-secondary);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin-bottom: 5px;
+}
+
+.weekday {
+    text-align: center;
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+.week {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    width: 100%;
+    height: 70px;
+    margin: 0;
+    padding: 0;
+}
+
+.calendarDay {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 70px;
+    padding: 5px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    box-sizing: border-box;
+    overflow: visible;
+}
+
+.calendarDay span {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    z-index: 1;
+}
+
+.calendarDay:hover {
+    background-color: var(--color-bg-hover);
+}
+
+.calendarDay.selected {
+    background-color: var(--color-primary-light);
+    color: var(--color-text-primary);
+}
+
+.calendarDay.today {
+    font-weight: bold;
+    color: var(--color-primary);
+}
+
+.firstDay {
+    position: relative;
+    margin-top: 22px;
+}
+
+.monthIndicator {
+    position: absolute;
+    top: -22px;
+    left: 0;
+    text-align: left;
+    font-weight: bold;
+    font-size: 16px;
+    width: 100%;
+    padding-left: 10px;
+    z-index: 2;
+}
+
+/* 요일 헤더 스타일 */
+.daysOfWeek {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+    font-weight: 500;
+    margin-bottom: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--color-border);
+    position: sticky;
+    top: 0;
+    background-color: var(--color-bg);
+    z-index: 3;
+}
+
+.dayOfWeek {
+    padding: 5px;
+}
+
+.dayOfWeek:first-child,
+.dayOfWeek:last-child {
+    color: var(--color-primary);
+}
+
+/* 주 단위 캘린더 뷰 스타일 */
+.weekViewContainer {
+    display: grid;
+    grid-template-columns: 70px repeat(7, 1fr);
+    border-bottom: 1px solid var(--border-color);
+    flex: 1;
+}
+
+.timeColumn {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border-color);
+    background-color: var(--bg-dark-tertiary);
+}
+
+.timeSlot {
+    height: 40px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    font-size: 12px;
+    padding-right: 8px;
+}
+
+.dayColumn {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border-color);
+    position: relative;
+}
+
+.dayColumnHeader {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-color);
+    position: sticky;
+    top: 0;
+    background-color: var(--bg-dark-tertiary);
+    z-index: 1;
+}
+
+.dayName {
+    font-weight: 500;
+    color: var(--text-primary);
+    font-size: 14px;
+}
+
+.dayDate {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text-primary);
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    margin-top: 4px;
+}
+
+.todayDate {
+    background-color: var(--accent-color);
+    color: var(--selected-color);
+}
+
+.eventSlot {
+    height: 40px;
+    border-top: 1px solid var(--border-color);
+    padding: 2px;
+    position: relative;
+}
+
+.eventSlot:hover {
+    background-color: var(--hover-color);
+}
+
+.currentTimeIndicator {
+    position: absolute;
+    height: 2px;
+    background-color: #f44336;
+    width: 100%;
+    z-index: 2;
+}
+
+.currentTimeIndicatorDot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #f44336;
+    transform: translateY(-3px) translateX(-4px);
+    z-index: 2;
+}
+
+/* 근무 시간 강조 스타일 */
+.workHourSlot {
+    background-color: rgba(75, 108, 183, 0.1);
+}
+
+/* 월간 다중 캘린더 뷰 */
+.monthContainer {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    border: none;
+}
+
+.monthContainer.active {
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.monthWrapper {
+    position: relative;
+    width: 100%;
+    margin: 0;
+}
+
+.monthLabel {
+    display: none;
+}
+
+/* 첫 번째 달 빈 공간 제거 */
+.monthContainer:first-child .week:first-child .calendarDay:empty {
+    display: none;
+}
+
+/* 중간 달의 경우, 첫 주가 이전 달과 연결되도록 */
+.monthContainer:not(:first-child) .week:first-child {
+    margin-top: 0;
+}
+
+.continuousCalendar {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 10px 0;
+}
+
+/* 월 사이의 경계가 자연스럽게 이어지도록 */
+.monthContainer {
+    padding: 0;
+    margin-bottom: 0;
+    overflow: visible;
+}
+
+/* 1일이 속한 주에만 top 마진 추가 */
+.calendarDay.firstDay {
+    margin-top: 25px;
+    position: relative;
+}
+
+/* 첫번째 달의 첫주가 이전 달과 이어지지 않도록 */
+.monthContainer:first-child .week:first-child {
+    margin-top: 0;
+}
+
+.otherMonthDay {
+    color: var(--color-text-secondary);
+    opacity: 0.5;
+}
+
+.otherMonthDay span {
+    color: var(--text-secondary);
+}
