@@ -13,6 +13,7 @@
 | [`manim/`](manim) | 컴파일러 설명 영상 (manim) | 1 | 2026.01 |
 | [`portfolio-site/`](portfolio-site) | 개인 포트폴리오 정적 사이트 | 1 | 2021.12 |
 | [`translator/`](translator) | Papago / Google 동시 번역 스크립트 | 1 | 2026.08 |
+| [`paperbot/`](paperbot) | Next.js 습작 — 디스코드 클론 스터디 브랜치 포함 | 28 | 2024.03 |
 | [`docker-samples/`](docker-samples) | Docker 실습 — Next.js / Bun / Samba / 정적 웹 | 6 | 2026.08–2023.09 |
 
 ## 자격증명
@@ -41,7 +42,7 @@ git show legacy/<프로젝트>/<브랜치>          # 편입 직전 최종 상�
 > 서브트리 편입에 `-s ours` 병합을 써서 main 쪽 경로 히스토리에는 병합 커밋만 남기 때문입니다.
 > **원본 커밋은 전부 이 저장소 안에 그대로 있고, 위의 `legacy/*` 태그로 접근합니다.**
 
-보존된 태그 13개:
+보존된 태그 19개:
 
 ```
   legacy/calendar-fe/main
@@ -53,6 +54,12 @@ git show legacy/<프로젝트>/<브랜치>          # 편입 직전 최종 상�
   legacy/docker-simple-bun-next/wip/archive-import
   legacy/docker-simple-next/main
   legacy/docker-simple-next/wip/archive-import
+  legacy/paperbot/feature/ReMin
+  legacy/paperbot/feature/hardpaper
+  legacy/paperbot/feature/hardpaper_java_server
+  legacy/paperbot/main
+  legacy/paperbot/study/discord-clone/ReMin
+  legacy/paperbot/study/discord-clone/hardpaper
   legacy/knowhow-base/master
   legacy/knowhow-base/snapshot/2025-05-02
   legacy/knowhow-base/tag/snapshot/2025-05-02/master
